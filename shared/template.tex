@@ -1,0 +1,109 @@
+%% =====================================================================
+%%  TEMPLATE --- copy this file to start a new document.
+%%
+%%    cp shared/template.tex 04-options/my-new-topic.tex
+%%    make FILE=04-options/my-new-topic.tex single
+%%
+%%  The relative path ../shared/quantprep works from any topic folder.
+%%  Do not add \usepackage lines here unless the package is genuinely
+%%  specific to this one document --- shared styling belongs in
+%%  shared/quantprep.sty so the whole archive stays consistent.
+%% =====================================================================
+\documentclass[11pt]{article}
+\usepackage{../shared/quantprep}
+
+\doctitle{Document Title}{One-line subtitle describing the scope}
+
+\begin{document}
+\makeheader
+
+\begin{keypoints}[How to use this guide]
+One paragraph: what this document covers, what an interviewer actually tests on it,
+and how to work through it.
+\end{keypoints}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{First Section}
+% =====================================================================
+
+Body text.
+
+% ---------- the four boxes available ----------
+\begin{keypoints}[Optional custom title]
+Blue box. Definitions, properties, things to memorise.
+\end{keypoints}
+
+\begin{trading}
+Green box. How this connects to what a desk actually does.
+\end{trading}
+
+\begin{pitfall}[Common trap]
+Red box. The mistake candidates make, and why.
+\end{pitfall}
+
+\begin{worked}[Worked example]
+Amber box. A fully worked numerical example.
+\end{worked}
+
+% ---------- theorem-like environments ----------
+\begin{definition}[Name]
+Formal definition.
+\end{definition}
+
+\begin{theorem}[Name]
+Statement.
+\end{theorem}
+
+\begin{problem}[Optional label]
+An interview question.
+\end{problem}
+\begin{solution}
+The answer, with reasoning shown rather than just the result.
+\end{solution}
+
+% ---------- a plot, using the shared axis style ----------
+% Available pgfmath functions: normpdf, normcdf,
+% bscall/bsput/bsdelta/bsgamma/bsvega taking (S, K, r, sigma, T).
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\begin{axis}[qpaxis, xlabel={$x$}, ylabel={$y$}, height=4.6cm,
+             domain=-3:3, legend pos=north west, legend cell align=left]
+  \addplot[qpplot,  samples=80]{normpdf(x)};
+  \addplot[qpplotb, samples=80]{normcdf(x)};
+  \legend{density, cumulative}
+\end{axis}
+\end{tikzpicture}
+\caption{Caption explaining what the reader should take away.}
+\end{figure}
+
+% ---------- Python code ----------
+\begin{lstlisting}
+def example(x):
+    return x ** 2
+\end{lstlisting}
+
+% ---------- a table ----------
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{Column} & \textbf{Description} \\
+\midrule
+Item & Explanation \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% ---------- maths shorthands available ----------
+% \E \Prob \Qmeas \Var \Cov \Corr \SD \dd \ind \indep \Normal \filt \R
+% \argmax \argmin \sgn \given
+
+\begin{keypoints}[Ten-second summary]
+Close every document with the compressed version --- the answer you would give if an
+interviewer asked you to summarise the topic in one breath.
+\end{keypoints}
+
+\end{document}

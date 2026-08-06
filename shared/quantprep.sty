@@ -1,0 +1,291 @@
+% =====================================================================
+%  quantprep.sty --- shared style for the Interview Prep archive
+%  Author: Paolo Mastrogiacomo
+%
+%  Usage, from any topic folder:
+%      \documentclass[11pt]{article}
+%      \usepackage{../shared/quantprep}
+%      \doctitle{Title}{Subtitle}
+%      \begin{document}\makeheader ... \end{document}
+%
+%  Everything visual lives here. Never restyle inside a document:
+%  change this file and every PDF in the archive updates together.
+% =====================================================================
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{quantprep}[2026/08/06 v1.0 Interview prep shared style]
+
+% ---------- encoding & fonts ----------
+\RequirePackage[T1]{fontenc}
+\RequirePackage[utf8]{inputenc}
+% Font is chosen by availability so the archive builds on a minimal TeX Live
+% as well as on texlive-full in CI. Order: lmodern > charter > default CM.
+\IfFileExists{lmodern.sty}{\RequirePackage{lmodern}}{%
+  \IfFileExists{charter.sty}{\RequirePackage{charter}}{}}
+\RequirePackage{microtype}
+
+% ---------- page geometry ----------
+\RequirePackage[a4paper,margin=1in,headheight=14pt]{geometry}
+\RequirePackage{setspace}
+\setstretch{1.04}
+
+% ---------- mathematics (must precede cleveref) ----------
+\RequirePackage{amsmath}
+\RequirePackage{amssymb}
+\RequirePackage{amsthm}
+\RequirePackage{mathtools}
+\RequirePackage{bm}
+
+% ---------- tables, lists, graphics ----------
+\RequirePackage{booktabs}
+\RequirePackage{array}
+\RequirePackage{tabularx}
+\RequirePackage{multirow}
+\RequirePackage{enumitem}
+\RequirePackage{graphicx}
+\RequirePackage{xcolor}
+\RequirePackage{tikz}
+\RequirePackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing,
+                patterns,shapes.geometric,fit,backgrounds,intersections}
+\usepgfplotslibrary{fillbetween}
+\RequirePackage{caption}
+\captionsetup{font=small,labelfont=bf}
+
+% ---------- layout ----------
+\RequirePackage{titlesec}
+\RequirePackage{fancyhdr}
+\RequirePackage{lastpage}
+\RequirePackage[hidelinks]{hyperref}
+\RequirePackage{cleveref}
+
+% =====================================================================
+%  Colour palette --- change here, propagates archive-wide
+% =====================================================================
+\definecolor{qpblue}{RGB}{20,80,150}      % structure, headings
+\definecolor{qpgreen}{RGB}{20,110,70}     % desk / trading connection
+\definecolor{qpred}{RGB}{150,30,30}       % traps and pitfalls
+\definecolor{qpamber}{RGB}{176,110,10}    % worked examples
+\definecolor{qpslate}{RGB}{70,80,95}      % secondary text
+\definecolor{qpplot}{RGB}{20,80,150}
+\definecolor{qpplotb}{RGB}{200,90,20}
+
+\hypersetup{
+  colorlinks=true, linkcolor=qpblue, urlcolor=qpblue, citecolor=qpblue,
+  pdfborder={0 0 0}
+}
+
+% =====================================================================
+%  Headings
+% =====================================================================
+\titleformat{\section}{\Large\bfseries\color{qpblue}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\large\bfseries\color{qpblue!85!black}}{\thesubsection}{0.7em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{qpslate}}{\thesubsubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{18pt}{8pt}
+\titlespacing*{\subsection}{0pt}{12pt}{5pt}
+\setlist{leftmargin=1.4em,itemsep=2pt,topsep=3pt}
+
+% =====================================================================
+%  Title block and running heads
+% =====================================================================
+\newcommand{\qp@subtitle}{}
+\newcommand{\qp@shorttitle}{Interview Prep}
+
+\newcommand{\doctitle}[2]{%
+  \title{#1}\renewcommand{\qp@subtitle}{#2}\renewcommand{\qp@shorttitle}{#1}%
+}
+
+\newcommand{\makeheader}{%
+  \pagestyle{fancy}\fancyhf{}%
+  \renewcommand{\headrulewidth}{0.4pt}%
+  \renewcommand{\footrulewidth}{0pt}%
+  \fancyhead[L]{\footnotesize\color{qpslate}\qp@shorttitle}%
+  \fancyhead[R]{\footnotesize\color{qpslate}Interview Prep Archive}%
+  \fancyfoot[C]{\footnotesize\color{qpslate}\thepage\ /\ \pageref{LastPage}}%
+  \begin{center}
+    {\LARGE\bfseries\color{qpblue}\@title\par}
+    \vspace{4pt}
+    {\large\color{qpslate}\qp@subtitle\par}
+    \vspace{6pt}
+    {\footnotesize\color{qpslate}Compiled \today\par}
+    \vspace{2pt}
+    \textcolor{qpblue!30}{\rule{0.85\textwidth}{0.8pt}}
+  \end{center}
+  \vspace{4pt}
+}
+
+% =====================================================================
+%  Boxes
+% =====================================================================
+\RequirePackage[most]{tcolorbox}
+\tcbuselibrary{breakable,skins}
+
+\tcbset{
+  qpbase/.style={breakable, boxrule=0.6pt, arc=2pt, fonttitle=\bfseries,
+                 coltitle=white, left=6pt, right=6pt, top=4pt, bottom=4pt},
+  keybox/.style={qpbase, colback=qpblue!4,  colframe=qpblue},
+  deskbox/.style={qpbase, colback=qpgreen!4, colframe=qpgreen},
+  trapbox/.style={qpbase, colback=qpred!4,   colframe=qpred},
+  exbox/.style={qpbase, colback=qpamber!5,   colframe=qpamber}
+}
+
+\newenvironment{keypoints}[1][Key points]
+  {\begin{tcolorbox}[keybox,title={#1}]}{\end{tcolorbox}}
+\newenvironment{trading}[1][Trading connection]
+  {\begin{tcolorbox}[deskbox,title={#1}]}{\end{tcolorbox}}
+\newenvironment{pitfall}[1][Common trap]
+  {\begin{tcolorbox}[trapbox,title={#1}]}{\end{tcolorbox}}
+\newenvironment{worked}[1][Worked example]
+  {\begin{tcolorbox}[exbox,title={#1}]}{\end{tcolorbox}}
+
+% ---------------------------------------------------------------------
+%  Compatibility layer for documents written before the shared preamble.
+%  These aliases let legacy bodies compile untouched. Prefer the names
+%  above (keypoints / trading / pitfall / worked) in anything new.
+% ---------------------------------------------------------------------
+\RequirePackage{multicol}
+\RequirePackage{textcomp}
+
+\colorlet{accent}{qpblue}
+\colorlet{keyblue}{qpblue}
+\colorlet{deskgreen}{qpgreen}
+\colorlet{warnred}{qpred}
+\colorlet{exgreen}{qpgreen}
+\colorlet{exred}{qpred}
+\colorlet{puzzlegold}{qpamber}
+
+\tcbset{
+  desk/.style={deskbox},          % legacy name for the trading box
+  pitfall/.style={trapbox},       % legacy name for the trap box
+  drill/.style={qpbase, colback=qpamber!5, colframe=qpamber},
+  puzzle/.style={qpbase, colback=qpamber!5, colframe=qpamber}
+}
+
+% legacy keybox/exbox were \newtcolorbox with one MANDATORY title argument
+\newenvironment{keybox}[1]
+  {\begin{tcolorbox}[keybox,title={#1}]}{\end{tcolorbox}}
+\newenvironment{exbox}[1]
+  {\begin{tcolorbox}[exbox,title={#1}]}{\end{tcolorbox}}
+\newenvironment{quantbox}
+  {\begin{tcolorbox}[trapbox,title=Quant note]}{\end{tcolorbox}}
+\newenvironment{drill}[1][Drill]
+  {\begin{tcolorbox}[drill,title={#1}]}{\end{tcolorbox}}
+\newenvironment{hint}
+  {\begin{tcolorbox}[puzzle,title=Hint --- think before reading]}{\end{tcolorbox}}
+
+\newcommand{\given}{\,|\,}
+\newcommand{\LR}{\mathrm{LR}}
+
+% =====================================================================
+%  Theorem-like environments
+% =====================================================================
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{prop}[theorem]{Proposition}   % alias kept for legacy documents
+\newtheorem{problem}{Problem}[section]
+\newtheorem{exercise}{Exercise}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+\newenvironment{solution}
+  {\par\smallskip\noindent\textbf{\color{qpgreen}Solution.}\ }
+  {\par\smallskip}
+
+% =====================================================================
+%  Maths shorthands
+% =====================================================================
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\Qmeas}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\Corr}{\operatorname{Corr}}
+\newcommand{\SD}{\operatorname{SD}}
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\ind}{\mathbf{1}}
+\newcommand{\indep}{\perp\!\!\!\perp}
+\newcommand{\Normal}{\mathcal{N}}
+\newcommand{\filt}{\mathcal{F}}
+\newcommand{\bps}{\,\text{bp}}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator{\sgn}{sgn}
+
+% =====================================================================
+%  Python code listings
+% =====================================================================
+\RequirePackage{listings}
+\definecolor{codebg}{RGB}{248,249,251}
+\definecolor{codekw}{RGB}{20,80,150}
+\definecolor{codestr}{RGB}{20,110,70}
+\definecolor{codecom}{RGB}{130,135,145}
+
+\lstdefinestyle{qppython}{
+  language=Python, backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\small, keywordstyle=\color{codekw}\bfseries,
+  stringstyle=\color{codestr}, commentstyle=\color{codecom}\itshape,
+  numbers=left, numberstyle=\tiny\color{qpslate}, numbersep=8pt,
+  frame=single, rulecolor=\color{qpslate!30}, framesep=5pt,
+  showstringspaces=false, breaklines=true, tabsize=4,
+  columns=fullflexible, upquote=true, literate={-}{{-}}1
+}
+\lstset{style=qppython}
+
+% =====================================================================
+%  Plot helper: consistent axis style across the archive
+% =====================================================================
+% ---------------------------------------------------------------------
+%  Maths functions available inside pgfplots.
+%  pgfmath has no erf, so the normal CDF uses the Abramowitz & Stegun
+%  26.2.17 rational approximation (absolute error < 7.5e-8).
+%  Available in any \addplot expression:
+%      normpdf(x)  normcdf(x)  bscall(S,K,r,sigma,T)  bsput(S,K,r,sigma,T)
+% ---------------------------------------------------------------------
+\pgfmathdeclarefunction{normpdf}{1}{%
+  \pgfmathparse{0.3989422804014327*exp(-0.5*(#1)^2)}}
+
+\pgfmathdeclarefunction{normcdf}{1}{%
+  \pgfmathparse{0.5+sign(#1)*(0.5-normpdf(abs(#1))*
+    (1/(1+0.2316419*abs(#1)))*(0.319381530+
+    (1/(1+0.2316419*abs(#1)))*(-0.356563782+
+    (1/(1+0.2316419*abs(#1)))*(1.781477937+
+    (1/(1+0.2316419*abs(#1)))*(-1.821255978+
+    (1/(1+0.2316419*abs(#1)))*1.330274429)))))}}
+
+% d1 and d2 for Black--Scholes: (S,K,r,sigma,T)
+\pgfmathdeclarefunction{bsd1}{5}{%
+  \pgfmathparse{(ln((#1)/(#2))+((#3)+0.5*(#4)^2)*(#5))/((#4)*sqrt(#5))}}
+\pgfmathdeclarefunction{bsd2}{5}{%
+  \pgfmathparse{bsd1(#1,#2,#3,#4,#5)-(#4)*sqrt(#5)}}
+
+\pgfmathdeclarefunction{bscall}{5}{%
+  \pgfmathparse{(#1)*normcdf(bsd1(#1,#2,#3,#4,#5))
+    -(#2)*exp(-(#3)*(#5))*normcdf(bsd2(#1,#2,#3,#4,#5))}}
+\pgfmathdeclarefunction{bsput}{5}{%
+  \pgfmathparse{bscall(#1,#2,#3,#4,#5)-(#1)+(#2)*exp(-(#3)*(#5))}}
+
+% Black--Scholes Greeks, same argument order
+\pgfmathdeclarefunction{bsdelta}{5}{%
+  \pgfmathparse{normcdf(bsd1(#1,#2,#3,#4,#5))}}
+\pgfmathdeclarefunction{bsgamma}{5}{%
+  \pgfmathparse{normpdf(bsd1(#1,#2,#3,#4,#5))/((#1)*(#4)*sqrt(#5))}}
+\pgfmathdeclarefunction{bsvega}{5}{%
+  \pgfmathparse{(#1)*sqrt(#5)*normpdf(bsd1(#1,#2,#3,#4,#5))}}
+
+\pgfplotsset{
+  qpaxis/.style={
+    width=0.78\textwidth, height=5.2cm,
+    axis lines=left, tick align=outside,
+    every axis plot/.append style={very thick},
+    label style={font=\small}, tick label style={font=\footnotesize},
+    legend style={font=\footnotesize, draw=qpslate!30, fill=white},
+    grid=major, grid style={qpslate!15}
+  }
+}
+
+\endinput
