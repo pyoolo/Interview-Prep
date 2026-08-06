@@ -1,0 +1,340 @@
+%% logic-brain-teasers.tex
+%% Part of the Interview Prep archive. Styling lives in shared/quantprep.sty.
+\documentclass[11pt]{article}
+\usepackage{../shared/quantprep}
+
+\doctitle{Logic and Brain Teasers}{Structured attack on open-ended puzzles}
+
+\begin{document}
+\makeheader
+\begin{tcolorbox}[keybox, title=What interviewers actually test]
+Brain teasers at quant firms are not about knowing the answer. They test:
+\textbf{(1)} whether you reason aloud and structure the problem,
+\textbf{(2)} whether you reach for symmetry, invariants, and expected value
+before brute force,
+\textbf{(3)} whether you check your answer for sanity.
+A wrong answer with clean reasoning often beats a right answer presented as a magic trick.
+\end{tcolorbox}
+
+\tableofcontents
+\newpage
+
+% ==================================================================
+\section{Reasoning Framework}
+% ==================================================================
+
+\begin{tcolorbox}[keybox, title=Attack plan for any brain teaser]
+\begin{enumerate}[leftmargin=*, itemsep=3pt]
+  \item \textbf{Restate the problem.} Say it back differently to find hidden constraints.
+  \item \textbf{Look for symmetry.} Can you label identical objects? Does the answer
+        remain the same by symmetry?
+  \item \textbf{Try small cases.} $n=1, 2, 3$. A pattern usually emerges.
+  \item \textbf{Find an invariant.} What quantity is preserved at every step?
+  \item \textbf{Expected-value shortcut.} Many counting questions yield immediately to
+        linearity of expectation.
+  \item \textbf{Condition on the first step.} Recursive structure often hides in
+        ``process'' problems.
+  \item \textbf{Sanity-check the answer.} Does it have the right units?
+        Does it behave correctly at the boundary?
+\end{enumerate}
+\end{tcolorbox}
+
+% ==================================================================
+\section{Classic Probability Puzzles}
+% ==================================================================
+
+\subsection{The Monty Hall Problem}
+
+\begin{problem}[Monty Hall]
+Three doors: one car, two goats. You pick door~1. The host (who knows what is
+behind every door) opens door~3 to reveal a goat. You are offered the chance
+to switch to door~2. Should you? What is your winning probability under each strategy?
+\end{problem}
+\begin{solution}
+\textbf{Stay:} you win iff your original pick was correct $\Rightarrow \Prob = \tfrac{1}{3}$.
+
+\textbf{Switch:} you win iff your original pick was wrong (then switching always lands on
+the car) $\Rightarrow \Prob = \tfrac{2}{3}$.
+
+\emph{Why?} The host's action is \emph{not} random: he must open a goat door that is not
+yours. This constraint transfers probability from the opened door to the remaining door.
+The key insight is that conditioning on the host's action updates the posterior for
+door 2 but not for door 1 (you already knew your door has a goat with probability $\tfrac{2}{3}$).
+
+\emph{Formal check via Bayes:}
+Let $C_i$ = car behind door $i$, $H_3$ = host opens door 3.
+$\Prob(C_1 \given H_3) = \dfrac{\Prob(H_3 \given C_1)\Prob(C_1)}{\Prob(H_3)}
+= \dfrac{\tfrac{1}{2}\cdot\tfrac{1}{3}}{\tfrac{1}{2}} = \tfrac{1}{3}$.
+$\Prob(C_2 \given H_3) = \dfrac{1\cdot\tfrac{1}{3}}{\tfrac{1}{2}} = \tfrac{2}{3}$. Always switch.
+\end{solution}
+
+\begin{pitfall}
+The most common mistake: ``there are two doors left, so $50/50$.'' This ignores
+that the host's choice was constrained. The \emph{information in the host's action}
+is asymmetric between the two remaining doors.
+\end{pitfall}
+
+\subsection{Two Envelopes}
+
+\begin{problem}[Two envelopes]
+Two envelopes contain amounts $x$ and $2x$ (you don't know $x$). You open one and
+find \$100. You may switch. Should you?
+\end{problem}
+\begin{solution}
+\textbf{The naive argument:} the other envelope contains either \$50 or \$200 with
+equal probability, so $\E[\text{switch}] = 0.5(50) + 0.5(200) = \$125 > \$100$. Switch!
+
+\textbf{The paradox:} this reasoning applies symmetrically before opening ---
+so you should always switch, even before looking. That cannot be right.
+
+\textbf{Resolution:} the naive argument assumes you can simultaneously assign
+$\Prob(\text{other}=50) = \Prob(\text{other}=200) = \tfrac{1}{2}$ after observing \$100.
+But whether your envelope is the small or large one depends on a \emph{prior} over $x$.
+For a proper prior (e.g.\ $x$ is fixed and unknown), no strategy dominates. The
+argument is paradoxical because it smuggles in an improper (non-normalizable) prior.
+
+In practice: switching is only beneficial if you have a \emph{specific prior} over $x$
+that makes it more likely you are holding the small envelope.
+\end{solution}
+
+\begin{trading}
+The two-envelopes logic appears in relative-value trading. ``The spread has widened ---
+is this the cheap leg or the expensive leg?'' depends entirely on your prior, not
+on the current level alone.
+\end{trading}
+
+\subsection{100 Prisoners Problem}
+
+\begin{problem}[100 prisoners]
+100 prisoners are each assigned a number 1--100. A room contains 100 boxes, each
+holding one prisoner number (random permutation). Each prisoner may open 50 boxes.
+If every prisoner finds their number, all go free. They may strategize beforehand
+but cannot communicate once the process starts. What strategy gives the best
+probability of success, and what is that probability?
+\end{problem}
+\begin{solution}
+\textbf{Random strategy:} each prisoner succeeds with probability $\tfrac{1}{2}$
+independently, so $\Prob(\text{all succeed}) = \tfrac{1}{2^{100}} \approx 10^{-30}$.
+
+\textbf{Cycle-following strategy:}
+Prisoner $k$ opens box $k$, then follows the chain: if box $k$ contains number $j$,
+next open box $j$, and so on for up to 50 steps. They succeed iff the permutation
+cycle containing $k$ has length $\le 50$.
+
+All prisoners succeed iff the \emph{longest cycle} in the permutation has length $\le 50$.
+The failure probability equals
+$\Prob(\exists \text{ cycle of length} > 50) = \sum_{l=51}^{100}\frac{1}{l}$
+$= \tfrac{1}{51}+\tfrac{1}{52}+\cdots+\tfrac{1}{100} \approx 0.3182$.
+
+So $\Prob(\text{all succeed}) \approx 1 - 0.3182 \approx \mathbf{31.2\%}$.
+
+\emph{Why it works:} the strategy correlates the prisoners' successes through
+shared cycle structure. Without correlation, $\Prob \approx 0$.
+
+\emph{The key insight is the invariant:} a prisoner who follows the chain starting
+from their own box number is guaranteed to find their number if and only if the
+cycle containing that number has length $\le 50$.
+\end{solution}
+
+% ==================================================================
+\section{Reasoning Under Incomplete Information}
+% ==================================================================
+
+\begin{problem}[Two children]
+A family has two children. You know at least one is a boy. What is the probability
+both are boys?
+\end{problem}
+\begin{solution}
+Sample space (birth order): \{BB, BG, GB, GG\}. Given ``at least one boy'',
+GG is eliminated. Three equally likely outcomes remain; one is BB.
+$\Prob(\text{both boys} \given \text{at least one boy}) = \tfrac{1}{3}$.
+
+\emph{Important variant:} ``You meet one child, and it is a boy.'' Now you are
+conditioning on a randomly selected child being a boy. This gives $\Prob = \tfrac{1}{2}$.
+The two questions differ because they condition on different events.
+\end{solution}
+
+\begin{problem}[The boy born on a Tuesday]
+A family has two children, at least one of whom is a boy born on a Tuesday.
+What is the probability both are boys?
+\end{problem}
+\begin{solution}
+This variant, due to Gardner, has the surprising answer $\tfrac{13}{27}$.
+
+Label each child by (sex, day of week): $7 \times 2 = 14$ equally likely types.
+$\Prob(\text{both boys and at least one Tuesday-boy})$:
+both are boys and at least one born Tuesday:
+$7 + 7 - 1 = 13$ pairs out of $14^2 = 196$ ordered pairs where at least one is
+a Tuesday-boy. Of these, the number where both are boys:
+$7 + 7 - 1 = 13$ (first is Tuesday-boy and second is any boy, or vice versa, minus double-count).
+Total ordered pairs with at least one Tuesday-boy: $14 \cdot 1 + 1 \cdot 14 - 1 = 27$.
+
+$\Prob = \tfrac{13}{27} \approx 48.1\%$.
+
+The lesson: seemingly irrelevant information (day of birth) changes the answer.
+In finance, the same logic applies to conditioning on the \emph{mechanism} of information arrival.
+\end{solution}
+
+\begin{problem}[Sleeping Beauty]
+A fair coin is flipped. Heads: Beauty is woken once (Monday). Tails: woken twice
+(Monday, Tuesday), with memory erased between wakings. Upon waking, Beauty is asked:
+``What probability do you assign to heads?''
+\end{problem}
+\begin{solution}
+This is a \emph{genuinely disputed} philosophical puzzle with two defensible answers.
+
+\textbf{Halfer position:} The coin is fair, so $\Prob(\text{heads}) = \tfrac{1}{2}$.
+Waking gives no new information about the flip.
+
+\textbf{Thirder position:} Upon waking, consider three equally likely situations:
+(Heads, Monday), (Tails, Monday), (Tails, Tuesday).
+Heads corresponds to only one of these: $\Prob(\text{heads}) = \tfrac{1}{3}$.
+
+The disagreement stems from two interpretations of probability: \emph{objective}
+(what is the long-run frequency of the coin outcome?) versus \emph{subjective}
+(what should a rational agent believe upon waking?).
+
+\emph{Interview meta-answer:} State both positions clearly and explain the crux.
+Interviewers at top quant firms value knowing this puzzle is contested over
+confidently giving one answer.
+\end{solution}
+
+% ==================================================================
+\section{Weighing, Cutting, and Crossing Puzzles}
+% ==================================================================
+
+\subsection{Weighing Puzzles}
+
+\begin{problem}[9 balls, one heavy]
+You have 9 identical-looking balls; one is heavier. You have a balance scale with
+no weights. What is the minimum number of weighings to identify the heavier ball?
+\end{problem}
+\begin{solution}
+\textbf{Answer: 2 weighings.}
+
+Each weighing has 3 outcomes: left heavy, right heavy, balanced. With $k$ weighings
+you can distinguish $3^k$ cases. You need to distinguish 9 balls, and $3^2 = 9$. \checkmark
+
+\textbf{Strategy:} Split into three groups of 3. Weigh group 1 vs.\ group 2.
+The heavy ball is in the heavier group (or group 3 if balanced).
+Then split that group of 3 into singles and weigh one vs.\ one.
+
+\emph{Generalisation:} $n$ balls, one different weight $\to \lceil \log_3 n \rceil$ weighings.
+For $n=12$ (one of unknown weight different, could be heavier or lighter):
+3 weighings suffice. This classic is much harder and worth knowing.
+\end{solution}
+
+\begin{problem}[12 balls, one different (unknown direction)]
+You have 12 balls; one is either heavier or lighter (you don't know which).
+Identify it in 3 weighings.
+\end{problem}
+\begin{solution}
+\textbf{Information-theoretic bound:} 3 weighings $\to 3^3 = 27$ outcomes.
+We need to identify which of 12 balls and whether heavier/lighter $= 24$ cases. $24 \le 27$. \checkmark
+
+\textbf{Strategy sketch (one valid approach):}
+\begin{enumerate}[leftmargin=*, itemsep=2pt]
+  \item Weigh 4 vs.\ 4 (leaving 4 aside).
+  \item \textit{Case A (balanced):} odd ball is among the 4 aside. Use remaining 2 weighings
+        with the known-good balls as references.
+  \item \textit{Case B (unbalanced):} the odd ball is among the 8 weighed.
+        Rotate some balls between pans and re-weigh to narrow down.
+\end{enumerate}
+The full solution is intricate. The key skill interviewers test is:
+(a) invoke the information-theoretic bound first, (b) sketch the case structure.
+\end{solution}
+
+\subsection{Crossing/Bridge Puzzles}
+
+\begin{problem}[Four people, one torch, bridge at night]
+Four people must cross a bridge at night with one torch. At most 2 cross at a time;
+the torch must be carried. Crossing times: 1, 2, 5, 10 minutes.
+When two cross, they move at the slower pace. Minimize total time.
+\end{problem}
+\begin{solution}
+\textbf{Naive approach} (always send fastest back): $1+2$ cross ($2$ min), $1$ returns ($1$),
+$5+10$ cross ($10$), $2$ returns ($2$), $1+2$ cross ($2$): total $= 2+1+10+2+2 = \mathbf{17}$ min.
+
+\textbf{Optimal approach:} $1+2$ cross ($2$), $1$ returns ($1$), $5+10$ cross ($10$),
+$2$ returns ($2$), $1+2$ cross ($2$): wait, this is the same. The key is to \emph{pair the
+two slowest together} and use the second-fastest as the shuttle:
+
+$1+2$ cross ($2$), $1$ returns ($1$): total so far $3$.
+$5+10$ cross ($10$), $2$ returns ($2$): total so far $15$.
+$1+2$ cross ($2$): total $= \mathbf{17}$.
+
+Alternative: $1+2$ cross ($2$), $2$ returns ($2$), $1+10$ cross ($10$), $1$ returns ($1$),
+$1+5$ cross ($5$): total $= 20$. Worse.
+
+Another: $1+2$ cross ($2$), $1$ returns ($1$), $1+5$ cross ($5$), $1$ returns ($1$),
+$1+10$ cross ($10$): total $= 19$.
+
+\textbf{The 17-minute solution is optimal.} The key insight: to get both slow people across,
+you must dedicate $10$ minutes. The cheapest way to make the return trips is to have
+the 2-minute person make both returns, which requires sending them across twice
+(with the 1-minute person first to bring the torch back efficiently).
+\end{solution}
+
+\subsection{Geometric / Cutting Puzzles}
+
+\begin{problem}[Connect the houses]
+Three houses must each be connected to three utilities (gas, water, electricity) without
+any connection lines crossing. Is this possible on a flat plane?
+\end{problem}
+\begin{solution}
+\textbf{No.} This is the $K_{3,3}$ graph, which is non-planar by Kuratowski's theorem.
+The proof uses Euler's formula: for a connected planar graph, $V - E + F = 2$.
+Any planar bipartite graph satisfies $E \le 2V - 4$; for $K_{3,3}$, $V=6, E=9$,
+but $2(6)-4=8 < 9$. Contradiction.
+
+\emph{Interview answer:} Draw a few attempts, then invoke planarity / $K_{3,3}$.
+Knowing the theorem name is impressive; a clean impossibility argument is required.
+\end{solution}
+
+% ==================================================================
+\section{Problem Set}
+% ==================================================================
+
+\begin{enumerate}[leftmargin=*, itemsep=7pt]
+  \item \textbf{(Envelopes variant.)} You are offered envelopes A and B.
+        You open A and find \$40. You know the amounts are $x$ and $3x$.
+        Should you switch? \emph{(Note: this is now unambiguous.)}
+  \item \textbf{(Prisoners variant.)} In the 100-prisoners problem, what is the
+        exact failure probability? Express it as $H_{100} - H_{50}$ where
+        $H_n$ is the $n$-th harmonic number.
+  \item \textbf{(Weighing.)} You have 8 balls: 7 identical, one heavier.
+        What is the minimum number of weighings?
+  \item \textbf{(Hats.)} Three players each wear a hat, randomly red or blue.
+        Each sees the others' hats but not their own. Simultaneously, each
+        either guesses their own color or passes. The team wins if at least one
+        guesses and all guesses are correct. What strategy maximizes win probability?
+        \emph{(Answer: the strategy where each player guesses the ``minority color''
+        they see, if both others have the same color, and passes otherwise --- wins
+        $\tfrac{3}{4}$ of the time.)}
+  \item \textbf{(Cards.)} A deck is shuffled; cards are flipped one at a time.
+        You may call ``stop'' at any point; you win if the next card is red.
+        What stopping rule maximizes your probability of winning?
+        \emph{(Answer: no rule beats $\tfrac{1}{2}$; the game is fair by symmetry.)}
+\end{enumerate}
+
+% ==================================================================
+\section{Ten Mistakes That Sink Candidates}
+% ==================================================================
+
+\begin{enumerate}[leftmargin=*, itemsep=5pt]
+  \item \textbf{``Two doors, 50/50.''} Forgetting that the host's constraint breaks symmetry (Monty Hall).
+  \item \textbf{Solving silently.} Interviewers want to hear the structure.
+  \item \textbf{Brute-forcing before looking for invariants or symmetry.}
+  \item \textbf{Not checking the information-theoretic bound before proposing a solution.}
+  \item \textbf{Confusing ``at least one'' conditioning with ``a specific one'' conditioning
+        (two-children puzzle).}
+  \item \textbf{Treating genuinely contested puzzles as having one right answer.} On Sleeping Beauty:
+        state both views.
+  \item \textbf{Forgetting that a non-random (structured) strategy can dramatically outperform
+        a random one} (100 prisoners: from $10^{-30}$ to $31\%$).
+  \item \textbf{Missing the $\log_3 n$ bound in weighing puzzles.}
+  \item \textbf{Giving up on a hard puzzle instead of reducing to a simpler case.}
+  \item \textbf{Not sanity-checking the answer against extreme cases.}
+\end{enumerate}
+
+\end{document}

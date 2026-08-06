@@ -1,0 +1,165 @@
+%% fixed-income-guide.tex
+%% Part of the Interview Prep archive. Styling lives in shared/quantprep.sty.
+\documentclass[11pt]{article}
+\usepackage{../shared/quantprep}
+
+\doctitle{Fixed Income}{Bond math, curves, risk and products}
+
+\begin{document}
+\makeheader
+\noindent Bond math, curve construction, interest-rate and credit risk,
+derivatives, products, and strategy --- the technical core for FI roles.
+Worked examples are boxed. \emph{Nothing here is investment advice.}
+
+\section{Bond Pricing}
+Price is the present value of future cash flows. With annual coupons,
+\[
+P \;=\; \sum_{t=1}^{N} \frac{C}{(1+y)^{t}} \;+\; \frac{F}{(1+y)^{N}} ,
+\]
+$C$ coupon, $F$ face, $y$ yield per period, $N$ periods. For $m$ coupons per
+year, discount by $(1+y/m)$ over $mN$ periods. Price falls as yield rises, and
+the relationship is \emph{convex}, not linear.
+
+\subsection{Yield measures}
+\begin{description}[leftmargin=0pt,font=\itshape]
+  \item[YTM] single rate equating PV of cash flows to price; assumes
+        reinvestment at YTM.
+  \item[Yield to call] YTM assuming a call at the relevant call date.
+  \item[Yield to worst] minimum of YTM and all yields-to-call --- quote for
+        callables.
+  \item[Spot / zero rate] yield on a single zero-coupon cash flow at maturity
+        $t$.
+  \item[Forward rate] rate implied today for a future interval, from two spot
+        rates: $(1+z_2)^2 = (1+z_1)(1+f_{1,2})$.
+\end{description}
+
+\noindent \textbf{Clean vs dirty:} $\text{Dirty}=\text{Clean}+\text{Accrued}$.
+The dirty price is what settles; the clean price is quoted.
+
+\section{Curve Construction}
+A single YTM per bond is internally inconsistent across instruments; desks
+discount all cash flows off \emph{one} curve.
+\begin{itemize}
+  \item \textbf{Bootstrapping:} solve for zero rates sequentially from liquid
+        instruments --- short-end deposits/OIS, then futures/FRAs, then par swap
+        rates --- so each reprices to par.
+  \item \textbf{Interpolation:} between nodes (linear on zeros, or cubic spline
+        on continuously-compounded rates). The choice changes discount factors
+        and hence measured risk.
+  \item \textbf{Multi-curve:} discount off the risk-free/OIS curve (SOFR,
+        \texteuro STR, SONIA); forecast floats off the projection curve. Single-curve
+        pricing is pre-2008 thinking.
+\end{itemize}
+
+\section{Interest-Rate Risk}
+\subsection{Duration}
+Macaulay duration is the cash-flow-weighted average time to receipt:
+\[
+D_{\text{mac}} = \frac{1}{P}\sum_{t} t\cdot \frac{C_t}{(1+y)^t}.
+\]
+Modified duration turns this into a price sensitivity:
+\[
+D_{\text{mod}} = \frac{D_{\text{mac}}}{1+y/m}, \qquad
+\frac{\Delta P}{P}\approx -D_{\text{mod}}\,\Delta y .
+\]
+
+\begin{worked}
+\textbf{Worked --- duration \& price move.} A bond with $D_{\text{mod}}=7.0$ at
+price \$98. Rates rise \(+50\)\,bp $\Rightarrow \Delta P/P \approx -7.0\times
+0.0050 = -3.5\%$, i.e.\ price $\approx 98\times(1-0.035)=\$94.57$ before the
+convexity correction.
+\end{worked}
+
+\subsection{DV01 (PV01)}
+Money value of a 1\,bp move:
+\[
+\text{DV01} = D_{\text{mod}}\times P \times 0.0001 .
+\]
+DV01 depends on \emph{what is bumped}: yield-based (bump the YTM), zero/curve
+(bump all spot rates 1\,bp), or forward. They differ slightly because price is
+not exactly linear in rates; a robust estimate averages a $+1$\,bp and $-1$\,bp
+shock.
+
+\begin{worked}
+\textbf{Worked --- DV01 hedge.} A \$10\,mm position with $D_{\text{mod}}=7$ at
+par: $\text{DV01}=7\times 10{,}000{,}000\times 0.0001=\$7{,}000$ per bp. To hedge
+with a futures contract whose DV01 is \$70, sell $7000/70=100$ contracts to
+flatten first-order rate risk.
+\end{worked}
+
+\subsection{Key-rate (partial) duration}
+Sensitivity to a 1\,bp move at a \emph{single} curve node (2y, 5y, 10y, 30y),
+holding other nodes fixed and re-interpolating. A \textbf{barbell} and a
+\textbf{bullet} can share the same total DV01 yet differ sharply in key-rate
+profile and convexity --- identical parallel-shift risk, different exposure to
+steepening/flattening. Set a target DV01, then distribute key-rate DV01s so risk
+is not concentrated at one point.
+
+\subsection{Convexity}
+Duration is first-order; the true price--yield curve is convex. Second-order:
+\[
+\frac{\Delta P}{P}\approx -D_{\text{mod}}\,\Delta y
++\tfrac12\,\mathcal C\,(\Delta y)^2 .
+\]
+Positive convexity is beneficial (smaller losses, larger gains on big moves).
+Higher coupon lowers convexity.
+
+\begin{worked}
+\textbf{Worked --- convexity correction.} $D_{\text{mod}}=7$, $\mathcal C=90$,
+$\Delta y=+0.01$ (100\,bp). Duration term $=-0.07$; convexity term
+$=\tfrac12(90)(0.01)^2=+0.0045$. Net $\approx -6.55\%$ vs the $-7\%$
+duration-only estimate --- convexity softens the loss.
+\end{worked}
+
+\noindent \textbf{Negative convexity} (callables, MBS): upside capped as rates
+fall (issuer calls; homeowners prepay). You are implicitly short an option.
+
+\section{Credit}
+\textbf{Spread} = extra yield over the risk-free benchmark. Measures: nominal
+spread, \textbf{Z-spread} (constant add-on to every zero-curve point that
+reprices the bond), \textbf{OAS} (Z-spread net of embedded-option cost --- makes
+callables/MBS comparable to bullets), and \textbf{asset-swap spread} (spread over
+the float index when swapped to floating).
+
+\textbf{Spread duration} --- price sensitivity to a 1\,bp spread change, curve
+fixed; $\approx D_{\text{mod}}$ for cash bonds, $\approx 0$ for Treasuries.
+
+\textbf{IG vs HY} --- only distinction is the rating: below Baa3/BBB$-$ is HY. A
+BBB can out-yield a BB; classification is by rating, not yield.
+
+\textbf{Issuer analysis} --- leverage (Debt/EBITDA), coverage
+(EBITDA/interest), FCF, seniority, covenants, and recovery. Intuitively,
+\[
+\text{spread}\;\approx\; \underbrace{PD\times LGD}_{\text{expected loss}}
+\;+\; \text{liquidity \& risk premia}.
+\]
+
+\textbf{CDS} --- buyer pays a periodic premium on notional; seller pays
+$(1-\text{recovery})$ on a credit event. Rough:
+$\text{CDS spread}\approx PD\times(1-\text{recovery})$. \textbf{CDS--bond basis}
+$=$ CDS spread $-$ cash-bond spread, driven by funding, liquidity, technicals.
+
+\section{Yield Curve as a Signal}
+Normal (upward) $\to$ growth/inflation; inverted (short $>$ long) $\to$
+recession signal; flat $\to$ transition. Decompose long yields into expected
+future short rates plus a \textbf{term premium}. Read policy expectations from
+OIS/policy futures. Watch \textbf{2s10s} (slope) and \textbf{5s30s} (curvature);
+distinguish bull/bear steepeners and flatteners.
+
+\section{Products \& Strategies}
+\textbf{Products:} governments (on-/off-the-run), IG/HY corporates, MBS/ABS,
+covered bonds, inflation linkers, FRNs (reference $+$ spread, SOFR-based), and
+derivatives (futures, swaps, CDS, swaptions).
+
+\textbf{Strategies:} carry; roll-down (gain as a bond rolls down a positively
+sloped curve); curve trades (steepener/flattener via key-rate positioning);
+relative value (long cheap / short rich); barbell vs bullet (same DV01, trade
+convexity); duration matching / immunisation (match asset duration to a
+liability horizon).
+
+\section{Interview Craft}
+Reason, don't recite --- explain \emph{why}. Be honest about the edge of your
+knowledge and show you can extend it. Pair the number with the intuition and the
+desk implication (e.g.\ how you would hedge). \emph{Nothing here is investment
+advice.}
+\end{document}

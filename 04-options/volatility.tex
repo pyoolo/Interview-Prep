@@ -1,0 +1,244 @@
+%% volatility.tex
+%% Part of the Interview Prep archive. Styling lives in shared/quantprep.sty.
+\documentclass[11pt]{article}
+\usepackage{../shared/quantprep}
+
+\doctitle{Volatility}{Realised, implied, and the shape of the surface}
+
+\begin{document}
+\makeheader
+
+\begin{keypoints}[How to use this guide]
+Volatility is the traded quantity in an options market, so this is the topic where an
+interviewer can most easily tell whether you have thought like a trader. The
+mathematics is light; the conceptual distinctions --- realised versus implied, the
+economics behind the skew, why the surface has the shape it does --- carry the weight.
+\end{keypoints}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{Three Different Things Called Volatility}
+% =====================================================================
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}l X X@{}}
+\toprule
+\textbf{Type} & \textbf{Definition} & \textbf{Used for} \\
+\midrule
+Realised (historical) &
+  Sample standard deviation of past log returns, annualised &
+  Backward looking; the benchmark a gamma scalper is paid against \\[3pt]
+Implied &
+  The $\sigma$ that makes Black--Scholes match the market price &
+  Forward looking; the actual quoted variable \\[3pt]
+Forecast &
+  Model output (GARCH, HAR, stochastic vol) &
+  Deciding whether implied is rich or cheap \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Realised volatility over $n$ daily log returns $r_i$:
+\[
+  \sigma_{\text{realised}} = \sqrt{\frac{252}{n}\sum_{i=1}^{n} r_i^2 }
+\]
+(the mean is usually dropped --- over short horizons it is noise, and dropping it is
+the market convention for variance swaps).
+
+\begin{keypoints}[Annualisation constants to know cold]
+$\sqrt{252} \approx 15.87$ for daily, $\sqrt{52} \approx 7.21$ for weekly,
+$\sqrt{12} \approx 3.46$ for monthly. So a 16\% annual vol is almost exactly a 1\% daily
+move --- the single most useful mental conversion in the subject, and worth internalising
+as ``divide annual vol by 16 to get the daily move''.
+\end{keypoints}
+
+\begin{worked}[Two-way conversion]
+A name trades at 32\% implied. Daily move $\approx 32/16 = 2\%$. Conversely, if a stock
+has been moving about 0.75\% a day, realised vol is roughly $0.75 \times 16 = 12\%$.
+If the one-month option is offered at 18\%, you are being asked to pay a six-point
+premium over recent realised --- which may be entirely justified if earnings fall inside
+the window, and is the first question a trader would ask.
+\end{worked}
+
+% =====================================================================
+\section{The Volatility Smile and Skew}
+% =====================================================================
+
+If Black--Scholes were correct, implied volatility would be identical across strikes.
+It is not. Plotting implied vol against strike gives a curve whose shape depends on the
+asset class.
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\begin{axis}[qpaxis, xlabel={strike / spot}, ylabel={implied volatility},
+             height=5.0cm, domain=0.7:1.3, legend pos=north east, legend cell align=left,
+             ytick={0.15,0.20,0.25,0.30,0.35}, yticklabel={\pgfmathprintnumber{\tick}}]
+% equity index: downward sloping skew
+\addplot[qpplot, samples=80]{0.20 + 0.35*(1-x) + 0.30*(x-1)^2};
+% FX: symmetric smile
+\addplot[qpplotb, samples=80]{0.18 + 0.55*(x-1)^2};
+\addplot[dashed, qpslate, thin] coordinates {(1,0.14) (1,0.34)};
+\legend{equity index (skew), FX (smile)}
+\end{axis}
+\end{tikzpicture}
+\caption{Two characteristic shapes. Equity indices show a pronounced negative skew ---
+downside strikes trade at higher implied vol. FX pairs between comparable economies show
+a roughly symmetric smile.}
+\end{figure}
+
+\begin{keypoints}[Why equities skew downward --- give several reasons]
+\begin{enumerate}
+  \item \textbf{Leverage effect.} As equity value falls, debt-to-equity rises, so the
+        equity becomes mechanically riskier. Falling prices genuinely do come with higher
+        volatility.
+  \item \textbf{Crash risk / fat left tail.} Returns are negatively skewed; large down
+        moves are more common than lognormality allows. The market prices this.
+  \item \textbf{Supply and demand.} Institutions are structurally long equities and buy
+        downside puts as insurance, while overwriting programmes sell upside calls.
+        Persistent one-way flow bids the left wing and offers the right.
+  \item \textbf{Correlation.} Index vol depends on correlation between constituents, and
+        correlation spikes in selloffs. Index skew is steeper than single-stock skew for
+        exactly this reason --- a good detail to volunteer.
+\end{enumerate}
+\end{keypoints}
+
+\begin{pitfall}[What the smile does not mean]
+A smile does not mean the market thinks Black--Scholes is unusable; it means the market
+is using Black--Scholes as a \emph{quoting convention} and expressing a non-lognormal
+distribution through the strike dimension. The implied distribution recovered from the
+smile (Breeden--Litzenberger: the second derivative of call price with respect to strike
+gives the risk-neutral density) is fat-tailed and left-skewed. Saying this shows you
+understand the smile as information rather than as a model failure.
+\end{pitfall}
+
+% =====================================================================
+\section{The Surface}
+% =====================================================================
+
+Implied vol varies in two dimensions: strike and maturity.
+
+\begin{itemize}
+  \item \textbf{Term structure} is usually upward sloping in calm markets --- longer
+        horizons carry more uncertainty and more risk premium --- and \emph{inverts}
+        in a crisis, when near-dated vol spikes above long-dated. An inverted term
+        structure is a stress signal.
+  \item \textbf{Skew flattens with maturity.} Short-dated skew is steep because a crash
+        next week is a genuinely different scenario from a drift; over five years,
+        distributions blend and the wings compress.
+  \item \textbf{Events create local bumps.} Earnings, central bank meetings and elections
+        put a kink in the term structure exactly at the expiry that spans them. Stripping
+        the event vol out of the calendar is standard desk work.
+\end{itemize}
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\begin{axis}[qpaxis, xlabel={maturity (years)}, ylabel={ATM implied vol},
+             height=4.4cm, domain=0.05:2, legend pos=south east, legend cell align=left]
+\addplot[qpplot, samples=60]{0.16 + 0.05*(1-exp(-1.5*x))};
+\addplot[qpplotb, samples=60]{0.42 - 0.18*(1-exp(-1.8*x))};
+\legend{calm market, stressed market}
+\end{axis}
+\end{tikzpicture}
+\caption{Term structure of at-the-money implied volatility. The inversion in stress is
+the market saying the danger is immediate rather than permanent.}
+\end{figure}
+
+\begin{trading}
+The standard structures for expressing views on the surface: a \textbf{straddle} for
+level, a \textbf{calendar spread} for term structure, a \textbf{risk reversal} (long
+call, short put) for skew, and a \textbf{butterfly} for the curvature of the wings.
+Being able to map ``I think short-dated vol is too high relative to long-dated'' to
+``sell the front, buy the back --- a calendar'' is exactly the translation an interviewer
+is testing.
+\end{trading}
+
+% =====================================================================
+\section{The Variance Risk Premium}
+% =====================================================================
+
+Empirically, implied volatility exceeds subsequently realised volatility most of the
+time --- across equities, indices and most asset classes, and by a few points on average.
+
+\begin{keypoints}[Why the premium exists and why it is not free money]
+Selling options is selling insurance against exactly the states of the world in which
+investors are most desperate --- crashes, when correlations go to one and liquidity
+disappears. Buyers accept a negative expected return for that protection, and sellers
+earn a premium for supplying it. The catch is the payoff shape: the strategy wins small
+and often, and loses enormously and rarely. Sharpe ratios computed on short-vol
+strategies are badly misleading because they measure the wrong moment of a heavily
+left-skewed distribution.
+\end{keypoints}
+
+\begin{pitfall}[The interview version of this question]
+``Implied is usually above realised --- why not just sell variance swaps forever?''
+The wrong answer is ``because it's risky''. The right answer names the shape: negative
+skew, unbounded left tail, path dependence through margin calls, and correlation of
+losses with every other risk in a portfolio. A short-vol book is short a jump, and jumps
+cannot be delta hedged.
+\end{pitfall}
+
+% =====================================================================
+\section{Interview Problems}
+% =====================================================================
+
+\begin{problem}[Mental conversion]
+A stock has been moving about 1.5\% a day. What is annualised realised vol, and would
+you buy the one-month option at 20\%?
+\end{problem}
+\begin{solution}
+$1.5 \times 16 = 24\%$ realised. At 20\% implied you are being offered volatility four
+points below what the stock has actually been doing, so a delta-hedged long position
+looks attractive on that comparison alone. Before committing, ask what has been driving
+the moves and whether it persists: recent realised is a poor forecast if the moves came
+from a one-off event that has now passed.
+\end{solution}
+
+\begin{problem}[Skew direction by asset class]
+Sketch the skew for an equity index, a single stock in a takeover situation, and a
+commodity like natural gas.
+\end{problem}
+\begin{solution}
+Equity index: steep negative skew, downside bid. Takeover target: implied vol collapses
+and the distribution becomes bimodal --- deal completes near the offer price, or breaks
+and the stock gaps down; the smile can invert entirely. Natural gas: skew to the
+\emph{upside}, because supply shocks and cold snaps cause spikes in price, and the tail
+risk is a rally rather than a crash. The general principle worth stating: skew leans
+towards whichever direction constitutes the disaster scenario for the marginal holder.
+\end{solution}
+
+\begin{problem}[Hedging a variance swap]
+Why is a variance swap replicable with a static portfolio of options while a volatility
+swap is not?
+\end{problem}
+\begin{solution}
+Variance is additive over time and over the strike dimension: the payoff of a variance
+swap is replicated by a continuum of options weighted by $1/K^2$, plus a dynamic delta
+hedge in the underlying. Volatility --- the square root --- is a concave function of
+variance, so no static portfolio reproduces it; hedging a vol swap requires trading the
+variance swap dynamically, and the difference between the two is a convexity adjustment
+that is itself sensitive to vol of vol.
+\end{solution}
+
+\begin{problem}[Conceptual]
+Two options on the same underlying, same expiry, different strikes, have implied vols
+of 22\% and 26\%. Is there an arbitrage?
+\end{problem}
+\begin{solution}
+No. Different strikes are allowed to have different implied vols --- that is the smile.
+Arbitrage constraints on the surface are shape constraints, not equality constraints:
+the call price must be decreasing and convex in strike (no butterfly arbitrage), and
+total variance $\sigma^2T$ must be non-decreasing in maturity along a fixed moneyness
+(no calendar arbitrage). Violating those is arbitrage; a 4-point skew is just a market.
+\end{solution}
+
+\begin{keypoints}[Ten-second summary]
+Realised is what happened, implied is what is priced, and the gap between them is the
+variance risk premium --- compensation for selling crash insurance. The smile exists
+because returns are not lognormal, and equity skew leans down because of leverage, crash
+risk, hedging flow and correlation. Divide annual vol by 16 for the daily move.
+\end{keypoints}
+
+\end{document}

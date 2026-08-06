@@ -1,0 +1,238 @@
+%% black-scholes.tex
+%% Part of the Interview Prep archive. Styling lives in shared/quantprep.sty.
+\documentclass[11pt]{article}
+\usepackage{../shared/quantprep}
+
+\doctitle{The Black--Scholes Model}{Formula, intuition, assumptions and where they break}
+
+\begin{document}
+\makeheader
+
+\begin{keypoints}[How to use this guide]
+Almost every options interview passes through Black--Scholes. You will be asked to
+state the formula, explain what $N(d_1)$ and $N(d_2)$ mean, derive the price in the
+limiting cases, and --- the question that actually separates candidates --- explain what
+the model assumes and how the market corrects for each broken assumption.
+\end{keypoints}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{The Formula}
+% =====================================================================
+
+For a European call on a non-dividend-paying stock:
+\[
+  C = S_0 N(d_1) - K e^{-rT} N(d_2),
+  \qquad
+  d_1 = \frac{\ln(S_0/K) + \left(r + \tfrac{\sigma^2}{2}\right)T}{\sigma\sqrt{T}},
+  \qquad
+  d_2 = d_1 - \sigma\sqrt{T}.
+\]
+The put follows from parity, $P = C - S_0 + Ke^{-rT}$, or directly as
+$P = Ke^{-rT}N(-d_2) - S_0 N(-d_1)$.
+
+\begin{keypoints}[Reading the two terms]
+\begin{itemize}
+  \item $N(d_2)$ is the risk-neutral probability that the option finishes in the money,
+        $\Qmeas(S_T > K)$. Clean, unambiguous, and the answer to a standard question.
+  \item $N(d_1)$ is the option's delta, and also the probability of exercise under the
+        \emph{stock} numeraire rather than the money-market numeraire.
+  \item So the price reads: expected value of the stock received, conditional on
+        exercise, minus the present value of the strike paid, weighted by the
+        probability of paying it.
+  \item $d_1 > d_2$ always, since $\sigma\sqrt{T} > 0$. Delta always exceeds the
+        in-the-money probability for a call.
+\end{itemize}
+\end{keypoints}
+
+\begin{pitfall}[The $N(d_1)$ trap]
+Being asked ``what is $N(d_1)$?'' and answering ``the probability of finishing in the
+money'' is the classic wrong answer --- that is $N(d_2)$. $N(d_1)$ is delta. If pressed
+for a probabilistic reading, it is the exercise probability computed under the measure
+in which the stock, not cash, is the numeraire.
+\end{pitfall}
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\begin{axis}[qpaxis, xlabel={spot $S$}, ylabel={call value},
+             height=5.2cm, domain=60:140, legend pos=north west, legend cell align=left,
+             ytick={0,10,20,30,40}]
+\addplot[qpslate, dashed, samples=200]{max(x-100,0)};
+\addplot[qpplot, samples=120]{bscall(x,100,0.02,0.25,1)};
+\addplot[qpplotb, samples=120]{bscall(x,100,0.02,0.25,0.25)};
+\legend{payoff at expiry, $T=1$y, $T=3$m}
+\end{axis}
+\end{tikzpicture}
+\caption{Call value against spot, $K=100$, $\sigma=25\%$, $r=2\%$. The gap between the
+curve and the kinked payoff is time value; it shrinks as expiry approaches and is
+largest at the money.}
+\end{figure}
+
+\subsection{Limiting cases worth having ready}
+
+\begin{itemize}
+  \item $\sigma \to 0$: the price becomes $\max(S_0 - Ke^{-rT}, 0)$, the forward
+        intrinsic value. No uncertainty, no optionality premium.
+  \item $\sigma \to \infty$: $d_1 \to +\infty$, $d_2 \to -\infty$, so $C \to S_0$.
+        An infinitely volatile call is worth the stock --- and never more. This ceiling
+        is a good arbitrage-bound question.
+  \item $T \to 0$: $C \to \max(S_0-K,0)$.
+  \item Deep in the money: $C \approx S_0 - Ke^{-rT}$, delta $\approx 1$.
+  \item At the money, a useful approximation:
+        $C \approx 0.4\,S_0\,\sigma\sqrt{T}$.
+\end{itemize}
+
+\begin{worked}[The 40\% rule in practice]
+A stock at 100, 30\% vol, three-month at-the-money call. Then
+$\sigma\sqrt{T} = 0.30 \times 0.5 = 0.15$ and
+$C \approx 0.4 \times 100 \times 0.15 = 6.0$. The exact Black--Scholes value with
+$r=2\%$ is about $6.1$. Close enough to quote in a conversation, and being able to
+produce it instantly is a real signal on a trading floor.
+\end{worked}
+
+% =====================================================================
+\section{Put--Call Parity}
+% =====================================================================
+
+\[
+  C - P = S_0 - Ke^{-rT}
+\]
+This is a static no-arbitrage identity, not a model result. It holds regardless of
+whether Black--Scholes is right, because it follows from a portfolio argument: long
+call, short put replicates a forward.
+
+\begin{keypoints}[Consequences interviewers probe]
+\begin{itemize}
+  \item Calls and puts at the same strike have the \emph{same} implied volatility, and
+        the same gamma and vega. If they did not, parity would be violated.
+  \item An at-the-money-forward call and put have equal value.
+  \item Parity is how you infer the market's borrow cost and dividend expectations from
+        listed option prices --- if $C-P$ deviates from $S_0 - Ke^{-rT}$, the residual
+        is telling you something about carry, not about mispricing.
+\end{itemize}
+\end{keypoints}
+
+\begin{pitfall}[American options]
+Parity becomes an inequality for American options. An American call on a
+non-dividend-paying stock is never optimally exercised early --- you would throw away
+time value and pay the strike sooner --- so it equals the European call. An American
+\emph{put} can be worth strictly more, because exercising early lets you invest the
+strike proceeds. Dividends flip the call case: exercising just before a large dividend
+can be optimal.
+\end{pitfall}
+
+% =====================================================================
+\section{Assumptions, and How the Market Corrects Them}
+% =====================================================================
+
+This is the section that wins interviews. Each assumption is false; each has a market
+response.
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}l X X@{}}
+\toprule
+\textbf{Assumption} & \textbf{Reality} & \textbf{Market response} \\
+\midrule
+Constant volatility &
+  Vol clusters, spikes and mean-reverts &
+  Term structure of implied vol; stochastic vol models \\[3pt]
+Lognormal returns &
+  Fat tails, negative skew in equities &
+  Volatility smile / skew; jump and L\'evy models \\[3pt]
+Continuous trading, no costs &
+  Discrete rehedging, bid--ask, market impact &
+  Traders quote a spread around theoretical value; delta bands \\[3pt]
+Continuous paths &
+  Gaps, earnings, credit events &
+  Jump-diffusion; wider quotes into events \\[3pt]
+Single riskless rate &
+  OIS, funding spreads, collateral &
+  Multi-curve discounting, XVA adjustments \\[3pt]
+Unlimited borrowing/shorting &
+  Hard-to-borrow names, locate costs &
+  Borrow cost enters the forward, distorts parity \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{keypoints}[The one-sentence version]
+Black--Scholes is not a model of reality; it is a \emph{quoting convention} that
+converts a price into a single interpretable number, implied volatility. Traders use it
+because it is a bijection between price and vol, not because they believe returns are
+lognormal. Saying this well signals that you have thought about how the model is
+actually used.
+\end{keypoints}
+
+\begin{trading}
+Every listed option is quoted in vol on a professional desk. When a broker says
+``I'm 18.2 at 18.6 in the December 100 calls'', the numbers are volatilities. The
+Black--Scholes formula is the agreed dictionary that turns those into currency amounts.
+That is its real job.
+\end{trading}
+
+% =====================================================================
+\section{Interview Problems}
+% =====================================================================
+
+\begin{problem}[Bounds without a model]
+Show, using no-arbitrage only, that a European call satisfies
+$\max(S_0 - Ke^{-rT},0) \le C \le S_0$.
+\end{problem}
+\begin{solution}
+Upper bound: the call can never pay more than the stock, so a portfolio long stock and
+short call has non-negative payoff; therefore $C \le S_0$. Lower bound: compare
+holding the call plus $Ke^{-rT}$ in cash against holding the stock. At expiry the first
+is worth $\max(S_T,K) \ge S_T$, so $C + Ke^{-rT} \ge S_0$. Combining with $C\ge0$ gives
+the result. Note no distributional assumption was used anywhere.
+\end{solution}
+
+\begin{problem}[Vega and moneyness]
+Which has more vega: a 1-month at-the-money call or a 1-year 20\%-out-of-the-money call?
+\end{problem}
+\begin{solution}
+Vega is $S\sqrt{T}\,\phi(d_1)$, so it scales with $\sqrt{T}$ but is damped by
+$\phi(d_1)$, which decays as the option moves away from the money. The one-year option
+has four times the $\sqrt{T}$ factor while being roughly one standard deviation out of
+the money at 20\% vol --- $\phi$ is reduced but not collapsed. The one-year option
+usually wins, and it wins by more the higher the volatility. The instructive point is
+that the comparison is a race between $\sqrt{T}$ and $\phi(d_1)$, and you should say so.
+\end{solution}
+
+\begin{problem}[Interest rates]
+Why does the call price increase with $r$, and the put price decrease?
+\end{problem}
+\begin{solution}
+Only the strike term is discounted. Raising $r$ lowers $Ke^{-rT}$, the present value of
+what the call holder will pay, so the call gains; the put holder \emph{receives} the
+strike, so a lower present value hurts. The cleaner framing is via the forward: higher
+rates lift the forward price, which is bullish for calls and bearish for puts. Rho is
+the smallest of the Greeks for short-dated equity options and the one traders care about
+least --- except in rates and long-dated products, where it dominates.
+\end{solution}
+
+\begin{problem}[Two ways to be right]
+A stock is at 100. You are offered a one-year straddle (call plus put, strike 100) for
+16. Realised volatility over the year turns out to be 25\%. Did you make money buying it?
+\end{problem}
+\begin{solution}
+Implied vol is roughly $16 / (0.8 \times 100) = 20\%$, using the straddle version of the
+40\% rule ($\text{straddle} \approx 0.8\,S\sigma\sqrt{T}$). You bought at 20 and
+realised 25, so a continuously delta-hedged position makes money: gamma P\&L accrues at
+roughly $\tfrac12\Gamma S^2(\sigma_{\text{real}}^2 - \sigma_{\text{imp}}^2)\dd t$.
+The essential caveat is that this holds for the \emph{hedged} position. Unhedged, your
+P\&L depends on where the stock finishes, and you can be right on volatility and still
+lose --- for instance if the stock ends exactly at 100 having taken a violent path.
+\end{solution}
+
+\begin{keypoints}[Ten-second summary]
+$C = SN(d_1) - Ke^{-rT}N(d_2)$: stock received times exercise probability under the
+stock numeraire, minus discounted strike times risk-neutral exercise probability.
+$N(d_2)$ is the in-the-money probability, $N(d_1)$ is delta. Parity is model-free. The
+model's assumptions are all false, which is why the market quotes a smile --- and the
+model survives because it is the industry's dictionary between price and volatility.
+\end{keypoints}
+
+\end{document}

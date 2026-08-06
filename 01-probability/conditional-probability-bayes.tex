@@ -1,0 +1,265 @@
+%% conditional-probability-bayes.tex
+%% Part of the Interview Prep archive. Styling lives in shared/quantprep.sty.
+\documentclass[11pt]{article}
+\usepackage{../shared/quantprep}
+
+\doctitle{Conditional Probability and Bayes}{Updating beliefs under adverse selection}
+
+\begin{document}
+\makeheader
+\tableofcontents
+\newpage
+
+% ==================================================================
+\section{Why Conditional Probability Runs the Floor}
+% ==================================================================
+
+Every trade is a bet on a conditional distribution. A market-maker prices options
+conditioned on the current underlying. A credit trader revises a default probability
+after a ratings action. A prop trader updates beliefs after seeing order flow.
+Mastering conditional probability means mastering the mechanics of \emph{belief
+revision under evidence} --- the daily job.
+
+\begin{tcolorbox}[keybox, title=Core formulas at a glance]
+\begin{align*}
+\Prob(A \given B) &= \frac{\Prob(A \cap B)}{\Prob(B)}
+    && \text{definition} \\[4pt]
+\Prob(A \cap B) &= \Prob(A \given B)\,\Prob(B)
+    && \text{multiplication rule} \\[4pt]
+\Prob(B) &= \sum_i \Prob(B \given A_i)\,\Prob(A_i)
+    && \text{law of total probability} \\[4pt]
+\Prob(A \given B) &= \frac{\Prob(B \given A)\,\Prob(A)}{\Prob(B)}
+    && \text{Bayes' theorem}
+\end{align*}
+\end{tcolorbox}
+
+% ==================================================================
+\section{Conditional Probability: Foundations}
+% ==================================================================
+
+\begin{definition}[Conditional probability]
+For events $A, B$ with $\Prob(B) > 0$,
+\[
+  \Prob(A \given B) = \frac{\Prob(A \cap B)}{\Prob(B)}.
+\]
+Read: the probability of $A$ \emph{once we restrict the sample space to $B$}.
+\end{definition}
+
+\subsection{Independent vs.\ Dependent Events}
+
+\begin{definition}[Independence]
+$A$ and $B$ are \emph{independent} if $\Prob(A \cap B) = \Prob(A)\,\Prob(B)$,
+or equivalently $\Prob(A \given B) = \Prob(A)$: knowing $B$ happened tells you
+nothing about $A$.
+\end{definition}
+
+\begin{pitfall}[Independence $\neq$ mutually exclusive]
+Mutually exclusive events ($A \cap B = \emptyset$) are \emph{maximally dependent}:
+knowing $B$ occurred tells you $A$ did not. Never confuse the two.
+\end{pitfall}
+
+\subsection{Law of Total Probability}
+
+If $\{H_1, \dots, H_n\}$ partition the sample space (mutually exclusive, exhaustive),
+\[
+  \Prob(E) = \sum_{i=1}^{n} \Prob(E \given H_i)\,\Prob(H_i).
+\]
+This is the \emph{denominator machine} in Bayes: it assembles
+``how often the evidence shows up at all'' by summing across all ways it could arise.
+
+\begin{problem}[Two urn problem]
+Urn A has 3 red, 2 blue; Urn B has 1 red, 4 blue. A fair coin selects the urn,
+then one ball is drawn. What is the probability it is red?
+\end{problem}
+\begin{solution}
+$\Prob(\text{red}) = \Prob(\text{red}\given A)\,\Prob(A) + \Prob(\text{red}\given B)\,\Prob(B)
+= \tfrac{3}{5}\cdot\tfrac{1}{2} + \tfrac{1}{5}\cdot\tfrac{1}{2} = \tfrac{4}{10} = 0.4$.
+\end{solution}
+
+% ==================================================================
+\section{Bayes' Theorem}
+% ==================================================================
+
+\[
+  \Prob(H \given E) = \frac{\Prob(E \given H)\,\Prob(H)}{\Prob(E)}.
+\]
+
+\textbf{Terminology:} $\Prob(H)$ is the \emph{prior}, $\Prob(E \given H)$ is the
+\emph{likelihood}, $\Prob(H \given E)$ is the \emph{posterior}.
+Bayes flips the conditioning direction: it turns what you are told
+($\Prob(E \given H)$, e.g.\ a test's sensitivity) into what you want
+($\Prob(H \given E)$, e.g.\ does this person have the disease).
+
+\subsection{Two computational tools}
+
+\begin{tcolorbox}[keybox, title=Tool 1 — Natural frequencies (most intuitive)]
+Pick a population of $N$. Apply base rates to get counts, apply conditional rates
+to each branch, count who shows the signal:
+\[
+  \Prob(H \given E) = \frac{\#(\text{true cases showing }E)}{\#(\text{all cases showing }E)}.
+\]
+Use this when you are getting confused or under exam pressure.
+\end{tcolorbox}
+
+\begin{tcolorbox}[keybox, title=Tool 2 — Odds form (fastest for sequential updating)]
+With likelihood ratio $\LR = \dfrac{\Prob(E \given H)}{\Prob(E \given \neg H)}$,
+\[
+  \underbrace{\frac{\Prob(H \given E)}{\Prob(\neg H \given E)}}_{\text{posterior odds}}
+  = \underbrace{\frac{\Prob(H)}{\Prob(\neg H)}}_{\text{prior odds}} \times \LR,
+  \qquad
+  \Prob = \frac{\text{odds}}{1 + \text{odds}}.
+\]
+Independent signals multiply their LRs. Yesterday's posterior is today's prior.
+\end{tcolorbox}
+
+\begin{problem}[Classic medical test]
+Prevalence $1\%$; sensitivity $\Prob(+\given D) = 90\%$; false-positive rate
+$\Prob(+\given \neg D) = 5\%$. Find $\Prob(D \given +)$.
+\end{problem}
+\begin{solution}
+Population $10{,}000$: $100$ sick, $9{,}900$ healthy.\\
+True positives: $100 \times 0.9 = 90$. False positives: $9{,}900 \times 0.05 = 495$.
+\[
+  \Prob(D \given +) = \frac{90}{90 + 495} = \frac{90}{585} \approx 15.4\%.
+\]
+A good test on a rare disease still yields mostly false positives.
+Odds form check: prior odds $= \frac{100}{9900} \approx 0.0101$;
+$\LR = \frac{0.9}{0.05} = 18$; posterior odds $= 0.0101 \times 18 \approx 0.182$;
+$\Prob = \frac{0.182}{1.182} \approx 15.4\%$. \checkmark
+\end{solution}
+
+\begin{problem}[Taxi-cab (base-rate neglect)]
+$85\%$ of taxis are Green, $15\%$ Blue. A witness (correct $80\%$ of the time)
+identifies the cab as Blue. What is the probability the cab was Blue?
+\end{problem}
+\begin{solution}
+$1{,}000$ taxis: $150$ Blue, $850$ Green.
+Says ``Blue'': $150 \times 0.8 = 120$ correct, $850 \times 0.2 = 170$ wrong.
+\[
+  \Prob = \frac{120}{120 + 170} \approx 41.4\%.
+\]
+Even a reliable witness loses to the base rate.
+\end{solution}
+
+\begin{problem}[Monty Hall]
+Three doors: one car, two goats. You pick door 1. Host (who knows) opens door 3
+revealing a goat. Switch or stay?
+\end{problem}
+\begin{solution}
+Use Bayes. Let $C_i$ = car behind door $i$, $H_3$ = host opens door 3.
+\[
+  \Prob(C_1 \given H_3) = \frac{\Prob(H_3 \given C_1)\,\Prob(C_1)}{\Prob(H_3)}
+  = \frac{\tfrac{1}{2} \cdot \tfrac{1}{3}}{\tfrac{1}{2}} = \frac{1}{3}.
+\]
+\[
+  \Prob(C_2 \given H_3) = \frac{1 \cdot \tfrac{1}{3}}{\tfrac{1}{2}} = \frac{2}{3}.
+\]
+Always switch: switching wins $\tfrac{2}{3}$ of the time.
+The host's action is informative because he cannot open your door or the car door.
+\end{solution}
+
+\begin{problem}[Sequential updating: counterparty flow]
+A counterparty is Sharp (prior $20\%$) or Noise (prior $80\%$).
+Sharp wins $70\%$ of trades; Noise wins $50\%$.
+After three consecutive wins, what is $\Prob(\text{Sharp})$?
+\end{problem}
+\begin{solution}
+$\LR_{\text{win}} = \tfrac{0.7}{0.5} = 1.4$, so $\LR^3 = 2.744$.
+Prior odds $= \tfrac{0.2}{0.8} = 0.25$.
+Posterior odds $= 0.25 \times 2.744 = 0.686$.
+\[
+  \Prob(\text{Sharp} \given 3\text{ wins}) = \frac{0.686}{1.686} \approx 40.7\%.
+\]
+Three wins only get you to $41\%$ when each signal is weak. This is why
+you need a long track record to classify a counterparty.
+\end{solution}
+
+\begin{trading}
+Order flow classification is Bayesian. Each buy-order updates
+$\Prob(\text{informed})$ upward; each sell updates it downward.
+When the posterior is high enough, a market-maker widens the spread or
+skews the quote. The Glosten--Milgrom model is just this loop.
+Credit desks do the same: every piece of news (downgrade, earnings miss,
+covenant breach) multiplies the prior default-probability odds by a
+likelihood ratio.
+\end{trading}
+
+% ==================================================================
+\section{Combinatorics: Permutations \& Combinations}
+% ==================================================================
+
+\begin{tcolorbox}[keybox, title=The counting toolkit]
+\begin{enumerate}[leftmargin=*, itemsep=3pt]
+  \item \textbf{Multiplication principle:} $k$ independent choices with
+        $n_1, \dots, n_k$ options each $\Rightarrow n_1 \cdots n_k$ outcomes.
+  \item \textbf{Permutations} (order matters): $P(n,r) = \dfrac{n!}{(n-r)!}$.
+  \item \textbf{Combinations} (order irrelevant): $\dbinom{n}{r} = \dfrac{n!}{r!(n-r)!}$.
+  \item \textbf{Repetition allowed:} $n^r$ ordered sequences of length $r$ from $n$ items.
+  \item \textbf{Stars and bars:} ways to put $k$ identical items into $n$ bins
+        (allowing zeros) $= \dbinom{n+k-1}{k}$.
+\end{enumerate}
+\end{tcolorbox}
+
+\begin{problem}[Birthday problem]
+How many people are needed so that the probability of a shared birthday exceeds $50\%$?
+\end{problem}
+\begin{solution}
+$\Prob(\text{no match among }k) = \dfrac{365 \cdot 364 \cdots (365-k+1)}{365^k}$.
+At $k=23$, this probability first drops below $0.5$, so $\boxed{23}$ people suffice.
+The answer surprises because there are $\binom{23}{2}=253$ pairs.
+\end{solution}
+
+\begin{problem}[Card probability]
+From a standard 52-card deck, what is the probability that a 5-card hand
+contains exactly 2 aces?
+\end{problem}
+\begin{solution}
+Choose 2 aces from 4: $\binom{4}{2} = 6$.
+Choose 3 non-aces from 48: $\binom{48}{3} = 17{,}296$.
+Total 5-card hands: $\binom{52}{5} = 2{,}598{,}960$.
+\[
+  \Prob = \frac{6 \times 17{,}296}{2{,}598{,}960} \approx 3.99\%.
+\]
+\end{solution}
+
+% ==================================================================
+\section{Interview Checklist}
+% ==================================================================
+
+\begin{tcolorbox}[keybox, title=Decision tree under pressure]
+\begin{enumerate}[leftmargin=*, itemsep=3pt]
+  \item \textbf{``Given that \ldots''} $\to$ restrict the sample space; rewrite as
+        $\Prob(\cdot \given \cdot) = \frac{\Prob(\cdot \cap \cdot)}{\Prob(\cdot)}$.
+  \item \textbf{``What's the probability of H after observing E?''} $\to$ Bayes.
+        Draw the tree, or use natural frequencies.
+  \item \textbf{Multiple independent signals} $\to$ multiply LRs on the odds.
+  \item \textbf{``Are A and B independent?''} $\to$ check if $\Prob(A \cap B) = \Prob(A)\Prob(B)$.
+  \item \textbf{Counting problems} $\to$ ask: does order matter? Replacement allowed?
+        Pick the right formula.
+  \item \textbf{Sanity check:} do the conditional probabilities sum to 1 across
+        the partition? Does $\Prob(H\given E)$ move in the right direction?
+\end{enumerate}
+\end{tcolorbox}
+
+\section{Ten Mistakes That Sink Candidates}
+
+\begin{enumerate}[leftmargin=*, itemsep=5pt]
+  \item \textbf{Forgetting the base rate.} The posterior is likelihood \emph{times} prior;
+        the prior cannot be ignored.
+  \item \textbf{Confusing $\Prob(E\given H)$ with $\Prob(H\given E)$.}
+        The prosecutor's fallacy.
+  \item \textbf{Confusing independence with mutual exclusivity.}
+  \item \textbf{Not conditioning on \emph{all} the information given.}
+        In Monty Hall, the host's \emph{knowledge} is key.
+  \item \textbf{Using $n!$ when order does not matter.} Over-counting by $r!$.
+  \item \textbf{Forgetting that sequential updates are just multiplied LRs.}
+  \item \textbf{Treating ``no evidence'' as ``zero probability.''} Absence of evidence
+        is not evidence of absence (unless the test is perfect).
+  \item \textbf{Computing $\Prob(A \cup B)$ as $\Prob(A)+\Prob(B)$ without subtracting
+        $\Prob(A \cap B)$ (inclusion-exclusion).}
+  \item \textbf{Applying independence to dependent events} (e.g., draws without replacement).
+  \item \textbf{Silent calculation.} Narrate your conditioning, or the interviewer
+        cannot see your reasoning.
+\end{enumerate}
+
+\end{document}

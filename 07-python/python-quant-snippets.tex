@@ -1,0 +1,240 @@
+%% python-quant-snippets.tex
+%% Part of the Interview Prep archive. Styling lives in shared/quantprep.sty.
+%% Every code block in this file has been executed and asserted. See
+%% 07-python/verify_snippets.py --- run it before trusting any edit you make here.
+\documentclass[11pt]{article}
+\usepackage{../shared/quantprep}
+
+\doctitle{Python for Quant Assessments}{Patterns, idioms, and the traps that cost marks}
+
+\begin{document}
+\makeheader
+
+\begin{keypoints}[How to use this guide]
+Timed Python assessments reward pattern recognition and speed, not cleverness. Each
+section below gives the pattern, a reference implementation, and the complexity. Every
+snippet in this document has been run against assertions --- the companion script
+\texttt{verify\_snippets.py} in this folder reproduces the checks, and you should run it
+after any edit.
+\end{keypoints}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{Financial Primitives}
+% =====================================================================
+
+These come up so often that you should be able to type them without thinking.
+
+\subsection{Maximum drawdown, single pass}
+
+\begin{lstlisting}
+def max_drawdown(prices):
+    peak, mdd = prices[0], 0.0
+    for p in prices:
+        peak = max(peak, p)
+        mdd = min(mdd, p / peak - 1.0)
+    return mdd
+
+# max_drawdown([100, 120, 90, 150, 75]) -> -0.5
+\end{lstlisting}
+
+$O(n)$ time, $O(1)$ space. The common wrong answer is a nested loop over all pairs,
+which is $O(n^2)$ and will time out on a large series.
+
+\begin{pitfall}[Drawdown is measured from the running peak]
+The 75 at the end is a 50\% drawdown from the peak of 150, not from the starting value of
+100. Candidates frequently compute the decline from the initial price or from the global
+maximum of the whole series regardless of position in time. Drawdown is inherently
+path-dependent: the peak must be the maximum \emph{so far}.
+\end{pitfall}
+
+\subsection{VWAP}
+
+\begin{lstlisting}
+import numpy as np
+
+def vwap(px, sz):
+    px, sz = np.asarray(px, float), np.asarray(sz, float)
+    return float((px * sz).sum() / sz.sum())
+
+# vwap([10, 11, 12], [100, 200, 700]) -> 11.6
+\end{lstlisting}
+
+\subsection{Black--Scholes with the standard library only}
+
+Assessments often forbid SciPy. \texttt{math.erfc} gives you the normal CDF.
+
+\begin{lstlisting}
+import math
+
+def norm_cdf(x):
+    return 0.5 * math.erfc(-x / math.sqrt(2))
+
+def bs_call(S, K, r, sigma, T):
+    d1 = (math.log(S / K) + (r + sigma**2 / 2) * T) / (sigma * math.sqrt(T))
+    d2 = d1 - sigma * math.sqrt(T)
+    return S * norm_cdf(d1) - K * math.exp(-r * T) * norm_cdf(d2)
+
+# bs_call(100, 100, 0.02, 0.25, 1) -> 10.8706
+\end{lstlisting}
+
+% =====================================================================
+\section{The Order Book Question}
+% =====================================================================
+
+Market makers ask this constantly: maintain a book and report the best bid, best ask and
+spread. Two heaps give $O(\log n)$ insertion and $O(1)$ access to the touch.
+
+\begin{lstlisting}
+import heapq
+
+class Book:
+    def __init__(self):
+        self.bids, self.asks = [], []   # bids: max-heap via negated price
+
+    def add_bid(self, p, q):
+        heapq.heappush(self.bids, (-p, q))
+
+    def add_ask(self, p, q):
+        heapq.heappush(self.asks, (p, q))
+
+    def best_bid(self):
+        return -self.bids[0][0] if self.bids else None
+
+    def best_ask(self):
+        return self.asks[0][0] if self.asks else None
+
+    def spread(self):
+        b, a = self.best_bid(), self.best_ask()
+        return None if b is None or a is None else a - b
+\end{lstlisting}
+
+\begin{keypoints}[Say the design out loud]
+Python's \texttt{heapq} is a min-heap only, so a max-heap is built by negating the key.
+If the follow-up asks for cancellation by order ID, heaps are the wrong structure --- move
+to a dict of price levels plus a sorted container (or \texttt{bisect} over a sorted list
+of prices). Naming that trade-off unprompted is what the question is really testing.
+\end{keypoints}
+
+% =====================================================================
+\section{Pandas Patterns}
+% =====================================================================
+
+\begin{lstlisting}
+import numpy as np, pandas as pd
+
+idx = pd.date_range("2024-01-01", periods=10, freq="D")
+px  = pd.Series([100,101,99,103,102,105,104,108,107,110],
+                index=idx, dtype=float)
+
+ret = np.log(px).diff()                      # log returns
+vol = ret.rolling(5).std() * np.sqrt(252)    # annualised rolling vol
+dd  = px / px.cummax() - 1                   # drawdown series
+\end{lstlisting}
+
+\begin{lstlisting}
+trades = pd.DataFrame({
+    "symbol": ["AAA", "BBB", "AAA", "BBB", "AAA"],
+    "price":  [10.0, 20.0, 10.5, 19.5, 10.2],
+    "size":   [100, 200, 150, 50, 250],
+})
+
+agg = (trades
+       .assign(notional=lambda d: d["price"] * d["size"])
+       .groupby("symbol")
+       .agg(total_size=("size", "sum"), notional=("notional", "sum")))
+agg["vwap"] = agg["notional"] / agg["total_size"]
+# AAA vwap -> 10.25
+\end{lstlisting}
+
+\begin{pitfall}[\texttt{d.size} is not the column named \texttt{size}]
+This one is worth internalising because it fails \emph{silently}. Writing
+\texttt{d.price * d.size} looks correct and runs without error, but \texttt{.size} is a
+built-in DataFrame attribute returning the total number of elements, so you multiply by a
+scalar and get plausible-looking nonsense. The same applies to \texttt{count},
+\texttt{min}, \texttt{max}, \texttt{mean} and \texttt{shape} as column names. Use bracket
+access --- \texttt{d["size"]} --- whenever a column name might collide with an attribute.
+\end{pitfall}
+
+\begin{keypoints}[Vectorise, do not iterate]
+\texttt{df.iterrows()} and \texttt{df.apply(axis=1)} are one to two orders of magnitude
+slower than vectorised operations, and using them on a large frame in a timed assessment
+will cost you. Reach for \texttt{np.where}, boolean masks, \texttt{groupby.transform} and
+\texttt{merge} first. If you genuinely need row logic, \texttt{itertuples()} is
+substantially faster than \texttt{iterrows()}.
+\end{keypoints}
+
+% =====================================================================
+\section{Probability by Simulation}
+% =====================================================================
+
+When a closed form is hard, simulate --- but state the exact answer if you know it.
+
+\begin{lstlisting}
+def expected_rolls_to_see_all_faces(n=6):
+    """Coupon collector: n * H_n."""
+    return n * sum(1.0 / k for k in range(1, n + 1))
+
+# 6 faces -> 14.7
+\end{lstlisting}
+
+\begin{lstlisting}
+rng = np.random.default_rng(0)
+R = rng.normal(size=(500, 4))
+C = np.corrcoef(R, rowvar=False)   # 4x4 correlation matrix
+\end{lstlisting}
+
+\begin{keypoints}[Use the modern RNG]
+\texttt{np.random.default\_rng(seed)} is the current API and is preferred over the legacy
+\texttt{np.random.seed} global state. Always seed a simulation you intend to report ---
+an unseeded Monte Carlo answer that changes between runs looks careless.
+\end{keypoints}
+
+\subsection{Kelly, for completeness}
+
+\begin{lstlisting}
+def kelly(p, b):
+    """Optimal fraction: win b per unit staked with probability p."""
+    return (p * b - (1 - p)) / b
+
+# kelly(0.6, 1.0) -> 0.2
+\end{lstlisting}
+
+% =====================================================================
+\section{Speed Checklist}
+% =====================================================================
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}l l X@{}}
+\toprule
+\textbf{Need} & \textbf{Reach for} & \textbf{Why} \\
+\midrule
+Membership test & \texttt{set} & $O(1)$ against $O(n)$ for a list \\[2pt]
+Counting & \texttt{collections.Counter} & \texttt{most\_common(k)} in one call \\[2pt]
+Running min/max in a window & \texttt{deque} & Monotonic deque gives $O(n)$ total \\[2pt]
+$k$ largest & \texttt{heapq.nlargest} & $O(n\log k)$, no full sort \\[2pt]
+Sorted insertion & \texttt{bisect} & $O(\log n)$ search on a sorted list \\[2pt]
+Grouping & \texttt{defaultdict(list)} & Avoids key-existence checks \\[2pt]
+Cartesian products, pairs & \texttt{itertools} & \texttt{product}, \texttt{combinations} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{pitfall}[Mutable default arguments]
+\texttt{def f(x, acc=[])} creates the list \emph{once}, at definition time, and it
+persists across calls. Use \texttt{acc=None} and assign inside. This appears in
+``spot the bug'' rounds with some regularity.
+\end{pitfall}
+
+\begin{keypoints}[Ten-second summary]
+Know max drawdown, VWAP and Black--Scholes cold. Two heaps for an order book, monotonic
+deque for rolling extrema, hash map for two-sum. Vectorise in pandas and use bracket
+access for column names. Seed your simulations. And whenever a snippet ``works'', check
+that the numbers are right rather than that the code ran --- the \texttt{.size} trap
+produces a perfectly clean run and a wrong answer.
+\end{keypoints}
+
+\end{document}

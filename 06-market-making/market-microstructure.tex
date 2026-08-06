@@ -1,0 +1,235 @@
+%% market-microstructure.tex
+%% Part of the Interview Prep archive. Styling lives in shared/quantprep.sty.
+\documentclass[11pt]{article}
+\usepackage{../shared/quantprep}
+
+\doctitle{Market Microstructure}{Order books, impact, and how trades actually happen}
+
+\begin{document}
+\makeheader
+
+\begin{keypoints}[How to use this guide]
+Microstructure questions are conceptual and fast. Interviewers want to know whether you
+understand what happens between the decision to trade and the fill --- the order book,
+the queue, the impact, the venue. Little of this is mathematical; most of it is
+vocabulary used precisely.
+\end{keypoints}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{The Limit Order Book}
+% =====================================================================
+
+A continuous double auction book holds resting limit orders on both sides, ranked by
+price and then by time of arrival.
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}[scale=0.95]
+% bids
+\foreach \i/\h in {0/2.2, 1/1.7, 2/1.1, 3/0.6}{
+  \fill[qpgreen!35] (-\i*0.75-0.7,0) rectangle (-\i*0.75-0.05,\h);
+}
+% asks
+\foreach \i/\h in {0/0.8, 1/1.4, 2/1.9, 3/2.4}{
+  \fill[qpred!35] (\i*0.75+0.05,0) rectangle (\i*0.75+0.7,\h);
+}
+\draw[qpslate,thick] (-3.3,0) -- (3.3,0);
+\draw[dashed,qpblue,thick] (0,-0.3) -- (0,2.7);
+\node[font=\footnotesize,qpblue] at (0,2.95) {mid};
+\node[font=\footnotesize,qpgreen!60!black] at (-1.7,-0.4) {bids};
+\node[font=\footnotesize,qpred!70!black] at (1.7,-0.4) {asks};
+\node[font=\footnotesize] at (-0.375,-0.75) {99.99};
+\node[font=\footnotesize] at (0.375,-0.75) {100.01};
+\draw[<->,qpblue] (-0.375,2.5) -- (0.375,2.5);
+\node[font=\footnotesize,qpblue,above] at (0,2.5) {spread};
+\end{tikzpicture}
+\caption{A limit order book. Depth accumulates away from the touch; the best bid and
+best ask define the spread, and their midpoint is the conventional fair value.}
+\end{figure}
+
+\begin{keypoints}[Vocabulary to use precisely]
+\begin{itemize}
+  \item \textbf{Touch / BBO}: the best bid and offer.
+  \item \textbf{Depth}: quantity resting at each level. \textbf{Book pressure} or
+        \textbf{imbalance}: the ratio of bid to ask depth, a short-horizon predictor of
+        the next price move.
+  \item \textbf{Maker} posts liquidity (passive); \textbf{taker} crosses the spread
+        (aggressive). Most venues rebate the maker and charge the taker.
+  \item \textbf{Queue position}: your rank at a price level under price--time priority.
+        At a wide tick this is valuable, because everyone ahead of you gets filled first
+        --- and gets filled precisely when the price is about to move against them.
+  \item \textbf{Microprice}: depth-weighted mid,
+        $\frac{Q_b p_a + Q_a p_b}{Q_a + Q_b}$, a better fair-value estimate than the
+        plain mid when the book is lopsided.
+\end{itemize}
+\end{keypoints}
+
+\begin{pitfall}[The microprice weighting looks backwards but is not]
+The \emph{bid} size multiplies the \emph{ask} price. Large bid depth means buying
+interest is plentiful and the true value sits closer to the ask. Candidates routinely
+write the weights the wrong way round; if you derive it from that sentence rather than
+memorising it, you will not.
+\end{pitfall}
+
+% =====================================================================
+\section{Order Types}
+% =====================================================================
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}l X X@{}}
+\toprule
+\textbf{Type} & \textbf{Behaviour} & \textbf{Trade-off} \\
+\midrule
+Market & Executes immediately at whatever is available &
+  Certain execution, uncertain price; pays the spread and any impact \\[3pt]
+Limit & Executes only at your price or better &
+  Certain price, uncertain execution; risks non-fill and adverse selection \\[3pt]
+Stop & Becomes a market order once a trigger trades &
+  Not a hedge; in a gap it fills far beyond the trigger \\[3pt]
+IOC / FOK & Immediate-or-cancel, fill-or-kill &
+  Takes available liquidity without leaving a resting footprint \\[3pt]
+Iceberg & Displays only part of the size &
+  Hides intent, but loses queue priority on each refresh \\[3pt]
+Pegged & Tracks the mid or the touch dynamically &
+  Stays competitive without manual updating; can chase a moving market \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{keypoints}[The trader's dilemma in one line]
+A limit order gives you a better price when it fills, but it fills preferentially when
+you are wrong --- your bid gets hit exactly when sellers know something. This is adverse
+selection on the passive side, and it is why patient execution is not free.
+\end{keypoints}
+
+% =====================================================================
+\section{Price Impact}
+% =====================================================================
+
+Trading moves the price against you. The empirical regularity, robust across markets, is
+that impact grows as roughly the \emph{square root} of size:
+\[
+  \Delta p \;\approx\; Y\,\sigma\,\sqrt{\frac{Q}{V}},
+\]
+with $Q$ the order size, $V$ daily volume, $\sigma$ daily volatility and $Y$ a constant
+of order one.
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\begin{axis}[qpaxis, xlabel={order size as \% of daily volume},
+             ylabel={impact (\% of daily vol)}, height=4.4cm,
+             domain=0:0.25, legend pos=north west, legend cell align=left]
+\addplot[qpplot, samples=80]{sqrt(x)};
+\addplot[dashed, qpplotb, samples=40]{2*x};
+\legend{square-root impact, linear (naive)}
+\end{axis}
+\end{tikzpicture}
+\caption{Square-root impact. Small orders are punished more than a linear model expects;
+large orders are punished less. Concavity is what makes order splitting worthwhile.}
+\end{figure}
+
+\begin{keypoints}[Two components, different lifetimes]
+\begin{itemize}
+  \item \textbf{Temporary impact} comes from consuming resting liquidity and decays as
+        the book refills, over seconds to minutes.
+  \item \textbf{Permanent impact} is the market's revision of fair value in response to
+        the information your trade revealed. It does not decay.
+\end{itemize}
+Execution algorithms exist to minimise the first while accepting the second. A large
+buyer who trades slowly reduces temporary impact but is exposed to price drift for
+longer --- the Almgren--Chriss trade-off between market impact and timing risk.
+\end{keypoints}
+
+\begin{trading}
+Common execution benchmarks and what they optimise: \textbf{VWAP} tracks the
+volume-weighted average price and is the standard for orders that must be worked over a
+day; \textbf{TWAP} spreads evenly over time and is used when volume prediction is
+unreliable; \textbf{implementation shortfall} measures against the price at the moment of
+the decision and is the honest benchmark, because it charges you for delay as well as
+for spread.
+\end{trading}
+
+% =====================================================================
+\section{Market Structure}
+% =====================================================================
+
+\begin{itemize}
+  \item \textbf{Lit venues} display the book pre-trade. \textbf{Dark pools} do not, which
+        reduces impact for large blocks at the cost of uncertain execution and possible
+        information leakage.
+  \item \textbf{Auctions} concentrate liquidity at a single point --- open, close, and
+        intraday. Closing auctions have grown enormous with index fund flows, and are
+        often the largest single liquidity event of the day.
+  \item \textbf{Payment for order flow} routes retail orders to wholesalers. Retail flow
+        is prized precisely because it is uninformed: a wholesaler can quote inside the
+        public spread and still profit, since Glosten--Milgrom's $\alpha$ is near zero
+        for that flow.
+  \item \textbf{Latency} matters because stale quotes are free options for whoever sees
+        the new price first. Much of the technology arms race is defensive --- cancelling
+        before being picked off.
+\end{itemize}
+
+% =====================================================================
+\section{Interview Problems}
+% =====================================================================
+
+\begin{problem}[Reading the book]
+Bid 100.00 with 5{,}000 shares, ask 100.02 with 500 shares. Where is fair value?
+\end{problem}
+\begin{solution}
+Above the mid of 100.01. The microprice is
+$\frac{5000\times100.02 + 500\times100.00}{5500} \approx 100.018$. Heavy bid depth against
+a thin offer suggests the next trade is more likely to lift the offer. The caveat worth
+adding: large displayed size can be a deliberate signal rather than genuine interest, and
+in some markets a big visible bid is precisely what you post when you want to sell.
+\end{solution}
+
+\begin{problem}[Splitting an order]
+You must buy 1\% of daily volume. Why not do it in one go?
+\end{problem}
+\begin{solution}
+Because impact is concave, ten trades of 0.1\% each cost roughly
+$10\times\sqrt{0.001} = 0.32$ in units where one trade of 1\% costs $\sqrt{0.01}=0.10$
+--- so naively splitting looks \emph{worse}. The resolution is that impact decays between
+child orders: the book refills, so each slice faces a fresh book rather than a depleted
+one. The real trade-off is impact against timing risk, and the optimal schedule depends
+on volatility and urgency. Recognising that the naive square-root arithmetic points the
+wrong way, and explaining why, is a strong answer.
+\end{solution}
+
+\begin{problem}[Why does retail flow get a better price?]
+A retail order often executes inside the displayed spread. Who pays for that?
+\end{problem}
+\begin{solution}
+Nobody subsidises it --- it reflects genuinely lower adverse selection. The wholesaler
+knows retail flow is largely uninformed, so the required spread is small, and competition
+for that flow passes some of the saving back as price improvement. The contested policy
+question is whether internalising this flow degrades the public quote for everyone else
+by removing the uninformed volume that made tight public quotes viable. Presenting both
+sides scores better than picking one.
+\end{solution}
+
+\begin{problem}[Queue value]
+Why do traders care so much about queue position at the touch?
+\end{problem}
+\begin{solution}
+Under price--time priority, being early means you fill first. But the timing is adverse:
+the queue empties from the front exactly when the price is about to move through that
+level. So queue position is valuable when the level holds, and toxic when it breaks. Its
+value rises with tick size, because a wide tick makes it expensive for others to step
+ahead of you and increases the economic gap between filling at the touch and paying the
+spread.
+\end{solution}
+
+\begin{keypoints}[Ten-second summary]
+The book is price--time priority with depth behind the touch; microprice weights each
+side's price by the \emph{opposite} side's size. Impact grows like the square root of
+participation and splits into temporary (liquidity) and permanent (information).
+Passive orders fill preferentially when you are wrong. Retail flow trades inside the
+spread because it is uninformed, not because anyone is being generous.
+\end{keypoints}
+
+\end{document}

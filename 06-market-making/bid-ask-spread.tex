@@ -1,0 +1,249 @@
+%% bid-ask-spread.tex
+%% Part of the Interview Prep archive. Styling lives in shared/quantprep.sty.
+\documentclass[11pt]{article}
+\usepackage{../shared/quantprep}
+
+\doctitle{The Bid--Ask Spread}{Where the width of a quote comes from}
+
+\begin{document}
+\makeheader
+
+\begin{keypoints}[How to use this guide]
+``Make me a market'' is the single most common exercise in a trading interview. The
+grader is not checking your midpoint --- they are checking whether your \emph{width} is
+justified and whether you update coherently when they trade against you. This guide
+decomposes the spread into its three economic components and drills the standard
+exercises.
+\end{keypoints}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{The Three Components}
+% =====================================================================
+
+A market maker quotes a bid $b$ and an ask $a$ around a fair value $m$. The half-width
+$(a-b)/2$ must cover three distinct costs, and naming all three is the difference
+between a good and a mediocre answer.
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}l X X@{}}
+\toprule
+\textbf{Component} & \textbf{What it compensates} & \textbf{What widens it} \\
+\midrule
+Order processing &
+  Fixed costs: exchange fees, clearing, technology, capital &
+  Low-volume or illiquid venues \\[3pt]
+Inventory risk &
+  Holding an unwanted position while waiting for the offsetting trade &
+  High volatility, long expected holding time, limited risk capital \\[3pt]
+Adverse selection &
+  The fact that whoever trades with you may know more than you &
+  Informed flow, pending news, earnings, thin books \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{keypoints}[The core asymmetry]
+A market maker's counterparty chooses whether and which side to trade. That option has
+value, and the spread is its price. If your quote were free, informed traders would pick
+you off on every genuine move and uninformed traders would trade with you at random ---
+you would lose to the first group and break even against the second. The spread exists
+to make the second group pay for the first.
+\end{keypoints}
+
+% =====================================================================
+\section{Adverse Selection: Glosten--Milgrom}
+% =====================================================================
+
+The cleanest model of why a spread must exist even with zero costs and zero inventory
+risk. Suppose an asset is worth $V \in \{V_H, V_L\}$ with equal probability. A fraction
+$\alpha$ of traders are informed (they know $V$); the remaining $1-\alpha$ are noise
+traders who buy or sell at random.
+
+A competitive market maker sets the ask equal to the expected value \emph{conditional on
+receiving a buy order}:
+\[
+  a = \E[V \mid \text{buy}], \qquad b = \E[V \mid \text{sell}].
+\]
+Because a buy order is more likely to come from an informed trader when $V=V_H$,
+the conditional expectation shifts upward. Working through Bayes:
+\[
+  a = \frac{V_H\left(\alpha + \tfrac{1-\alpha}{2}\right) + V_L\,\tfrac{1-\alpha}{2}}
+           {\alpha + (1-\alpha)}
+    \cdot \frac{1}{1}
+  \quad\Longrightarrow\quad
+  a - b = \alpha\,(V_H - V_L).
+\]
+
+\begin{keypoints}[Read the result]
+The spread equals the probability of informed trading multiplied by the size of the
+information. Two implications interviewers like:
+\begin{itemize}
+  \item With $\alpha=0$ (no informed traders) the spread collapses to zero even though
+        the asset is volatile. \textbf{Volatility alone does not create a spread ---
+        asymmetric information does.}
+  \item Every trade moves the quote. Executing a buy raises the market maker's estimate
+        of $V$, so the next quote is higher. This is price impact, derived rather than
+        assumed.
+\end{itemize}
+\end{keypoints}
+
+\begin{worked}[Numbers]
+A binary event resolves to 0 or 100 with equal odds; 20\% of traders know the outcome.
+Mid is 50, and the spread is $0.20\times 100 = 20$, so you quote 40 at 60. Now suppose
+you learn that a leak has occurred and $\alpha$ jumps to 60\%: the spread widens to 60
+and you quote 20 at 80. Same volatility, same midpoint, triple the width --- because the
+information asymmetry tripled.
+\end{worked}
+
+\begin{trading}
+This is why desks pull quotes before scheduled announcements. Nothing about the asset's
+volatility changes in the seconds before an earnings release, but the probability that
+the person hitting your bid knows something you do not goes up sharply. Widening or
+withdrawing is the rational response, and saying so in an interview shows you understand
+what the spread is actually paying for.
+\end{trading}
+
+% =====================================================================
+\section{Inventory Risk and Skewing}
+% =====================================================================
+
+The second reason to move a quote is that you already hold a position. A market maker
+long inventory $q$ wants to sell, so they shift both quotes \emph{down}: still a
+two-sided market, but now more attractive to buyers.
+
+In the Avellaneda--Stoikov framework the reservation price --- the level at which the
+maker is indifferent to holding --- is
+\[
+  r = m - q\,\gamma\,\sigma^2 (T-t),
+\]
+where $\gamma$ is risk aversion, $\sigma$ volatility and $T-t$ the remaining horizon.
+The optimal total spread is approximately
+\[
+  \delta^{a} + \delta^{b} = \gamma\sigma^2(T-t) + \frac{2}{\gamma}\ln\!\left(1+\frac{\gamma}{\kappa}\right),
+\]
+with $\kappa$ governing how order arrival intensity decays with distance from mid.
+
+\begin{keypoints}[The two levers, cleanly separated]
+\begin{itemize}
+  \item \textbf{Width} is set by risk and adverse selection. It answers: how much edge do
+        I need per trade?
+  \item \textbf{Skew} is set by inventory. It answers: which side do I want to trade?
+\end{itemize}
+Confusing them is the classic error. A trader who is long does not widen --- they skew.
+Widening reduces flow on both sides; skewing recruits flow on the side that helps.
+\end{keypoints}
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\begin{axis}[qpaxis, xlabel={inventory $q$ (lots)}, ylabel={quote level},
+             height=4.6cm, domain=-10:10, legend pos=north east, legend cell align=left]
+\addplot[qpplot, samples=40]{100 - 0.15*x + 0.5};
+\addplot[qpplotb, samples=40]{100 - 0.15*x - 0.5};
+\addplot[dashed, qpslate, thin, samples=2]{100};
+\legend{ask, bid, fair value}
+\end{axis}
+\end{tikzpicture}
+\caption{Inventory skewing. The width stays constant; the whole quote slides down as the
+position grows long, so the market maker gets lifted less often and hit more often.}
+\end{figure}
+
+\begin{pitfall}[The interview trap]
+You quote a market, the interviewer buys from you. You must now do two things at once,
+and candidates usually do only one. First, \emph{update your fair value upward} --- they
+chose to buy, which is information (Glosten--Milgrom). Second, \emph{skew down} --- you
+are now short and want to buy back (inventory). These pull in opposite directions, and
+the correct answer says so explicitly rather than silently netting them. Which dominates
+depends on whether you think the flow is informed.
+\end{pitfall}
+
+% =====================================================================
+\section{Effective versus Quoted Spread}
+% =====================================================================
+
+Quoted spread overstates what a trader actually pays and what a maker actually earns.
+
+\begin{itemize}
+  \item \textbf{Quoted} $= a - b$.
+  \item \textbf{Effective} $= 2\,|p_{\text{trade}} - m|$, capturing execution inside the
+        quote (price improvement, hidden liquidity).
+  \item \textbf{Realised} $= 2\,\eta\,(p_{\text{trade}} - m_{t+\Delta})$ where
+        $\eta = \pm1$ for buy/sell --- the maker's P\&L after the market has moved,
+        i.e.\ net of adverse selection.
+\end{itemize}
+
+\begin{keypoints}[Effective minus realised is the adverse selection cost]
+The decomposition
+$\text{effective} = \text{realised} + \text{price impact}$
+is how a desk measures whether it is being picked off. A maker capturing 2 bp of quoted
+spread but suffering 1.5 bp of impact is earning 0.5 bp. If a strategy shows a healthy
+quoted spread and a realised spread near zero, it is being adversely selected, and no
+amount of extra volume will fix it.
+\end{keypoints}
+
+% =====================================================================
+\section{Interview Problems}
+% =====================================================================
+
+\begin{problem}[Make a market]
+``Make me a market on the number of petrol stations in France.''
+\end{problem}
+\begin{solution}
+Structure the estimate out loud before quoting. France has roughly 68 million people;
+a rough European density is one station per 5{,}000--6{,}000 people, giving 11{,}000 to
+14{,}000. Take 11{,}000 as the midpoint. Now the width: your uncertainty spans maybe a
+factor of 1.5 either way, so a tight market would be dishonest. Quote 9{,}000 at
+13{,}000 and be ready to defend it. If the interviewer trades, update: their willingness
+to buy at 13{,}000 suggests your estimate was low. \emph{The number matters far less than
+showing the decomposition and adjusting on information.}
+\end{solution}
+
+\begin{problem}[Width discipline]
+An interviewer asks for a market on a fair die roll and you quote 3.4 at 3.6. They buy
+10 lots, then 10 more, then 10 more. What do you do?
+\end{problem}
+\begin{solution}
+Nothing about the die changed --- the fair value is 3.5 and it is known, so there is no
+information to learn from their flow. But you are now short 30 lots of a random payoff,
+and that is real inventory risk. The right response is to skew your quote up (you want
+to buy back) while keeping the fair value at 3.5, and to widen if your risk limit is
+approaching. Answering ``I raise my estimate of the die'' would be a serious error: this
+is the case where adverse selection is provably zero and only inventory matters.
+\end{solution}
+
+\begin{problem}[Which is wider?]
+Rank the expected spread: a large-cap index future, a single-name investment grade
+corporate bond, a distressed high-yield bond.
+\end{problem}
+\begin{solution}
+Index future tightest --- enormous volume, no issuer-specific information, hedgeable
+instantly. Investment grade corporate wider --- traded over the counter, dealer holds
+inventory for days, some issuer information asymmetry. Distressed high yield widest by
+far --- severe information asymmetry (holders may know about restructuring talks), thin
+market, hard to hedge, and the dealer may be unable to exit at any price. The ranking
+tracks the three components almost perfectly, and saying so is the answer.
+\end{solution}
+
+\begin{problem}[Tick size]
+What happens to a market maker's economics if the minimum tick is halved?
+\end{problem}
+\begin{solution}
+Quoted spreads narrow, so revenue per trade falls, but volume typically rises and the
+queue at each price level shortens. The subtler effect is on queue priority: with a
+finer grid it is cheaper to step in front of a resting order, so the value of being
+early in the queue collapses and the game shifts from patience to speed. This is the
+standard argument that smaller ticks favour fast electronic makers over slower ones.
+\end{solution}
+
+\begin{keypoints}[Ten-second summary]
+Spread $=$ processing cost $+$ inventory risk $+$ adverse selection. Glosten--Milgrom
+gives spread $= \alpha \times$ information size, so asymmetric information alone creates
+a spread even with no costs and no risk. Width is set by risk; skew is set by inventory.
+When someone trades with you, update fair value \emph{and} skew --- they are separate
+adjustments.
+\end{keypoints}
+
+\end{document}

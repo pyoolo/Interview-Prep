@@ -1,0 +1,263 @@
+%% credit-spreads.tex
+%% Part of the Interview Prep archive. Styling lives in shared/quantprep.sty.
+\documentclass[11pt]{article}
+\usepackage{../shared/quantprep}
+
+\doctitle{Credit Spreads}{What the spread compensates, and how it is quoted}
+
+\begin{document}
+\makeheader
+
+\begin{keypoints}[How to use this guide]
+The spread is the price of credit, and a credit interview will test whether you know
+what is actually inside it. Very little of that is default probability. This guide
+decomposes the spread, defines the measures a desk quotes, and covers the CDS--cash
+basis, which is the standard technical question on a credit trading floor.
+\end{keypoints}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{Spread Measures}
+% =====================================================================
+
+``Spread'' means several different things, and using the wrong one is an easy way to
+sound unprepared.
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}l X X@{}}
+\toprule
+\textbf{Measure} & \textbf{Definition} & \textbf{Weakness} \\
+\midrule
+Nominal spread &
+  Bond yield minus the yield of a single benchmark Treasury &
+  Ignores the shape of the curve entirely \\[3pt]
+I-spread &
+  Yield minus the interpolated swap rate at matched maturity &
+  Still a single-point comparison \\[3pt]
+Z-spread &
+  Constant parallel shift to the whole zero curve that reprices the bond &
+  Ignores embedded optionality \\[3pt]
+OAS &
+  Z-spread after stripping out the value of embedded options &
+  Model dependent; requires a vol assumption \\[3pt]
+Asset swap spread &
+  Spread over floating on a par asset swap package &
+  Reflects the specific swap structure \\[3pt]
+CDS spread &
+  Annual premium for default protection &
+  Different instrument, different technicals \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{keypoints}[Which one to use]
+Z-spread for a straight bullet bond, OAS for anything callable, puttable or with a
+mortgage-style prepayment option. For a callable bond, OAS is below the Z-spread: the
+investor is short the call option, and the Z-spread wrongly counts the extra yield
+compensating for that option as credit compensation. Making this distinction unprompted
+is a strong signal.
+\end{keypoints}
+
+% =====================================================================
+\section{What Is Actually Inside the Spread}
+% =====================================================================
+
+The single most common error is treating the credit spread as pure expected loss. It is
+not, and the gap is large.
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\begin{axis}[qpaxis, height=4.6cm, xbar stacked, xmin=0, xmax=160,
+             xlabel={basis points}, ytick={0,1},
+             yticklabels={High yield (sample), Investment grade (sample)},
+             y tick label style={font=\footnotesize},
+             legend style={at={(0.5,-0.42)}, anchor=north, legend columns=2, font=\footnotesize},
+             bar width=16pt, width=0.86\textwidth]
+\addplot[fill=qpred!55, draw=none] coordinates {(28,0) (72,1)};
+\addplot[fill=qpamber!55, draw=none] coordinates {(48,0) (95,1)};
+\addplot[fill=qpblue!45, draw=none] coordinates {(24,0) (58,1)};
+\addplot[fill=qpslate!35, draw=none] coordinates {(20,0) (45,1)};
+\legend{expected loss, risk premium, liquidity, tax and other}
+\end{axis}
+\end{tikzpicture}
+\caption{Illustrative decomposition. Expected loss is typically the \emph{smallest}
+component of an investment grade spread --- a result that surprises candidates and is
+robust across the empirical literature.}
+\end{figure}
+
+\begin{keypoints}[The four components]
+\begin{enumerate}
+  \item \textbf{Expected loss} $=$ default probability $\times$ loss given default.
+        Often only 20--30\% of an investment grade spread.
+  \item \textbf{Risk premium.} Defaults cluster in recessions --- exactly when investors
+        are least able to bear losses. Systematic risk demands compensation well beyond
+        the mean loss.
+  \item \textbf{Liquidity.} Corporate bonds trade rarely, in size, over the counter. The
+        illiquidity premium is substantial and widens sharply in stress.
+  \item \textbf{Tax and regulatory.} In some jurisdictions Treasuries receive favourable
+        tax treatment; capital rules make holding credit more expensive for banks.
+\end{enumerate}
+\end{keypoints}
+
+\begin{pitfall}[The credit spread puzzle]
+Historically, investment grade spreads have been several times larger than realised
+losses would justify. Naively that looks like free money, and the naive trade --- sell
+protection, harvest the carry --- has bankrupted a great many people. The premium is
+compensation for a payoff shaped exactly like short insurance: small steady gains,
+occasional catastrophic loss, correlated with every other bad thing in a portfolio.
+If asked ``why not just be long credit forever?'', that shape is the answer.
+\end{pitfall}
+
+% =====================================================================
+\section{Credit Default Swaps}
+% =====================================================================
+
+A CDS transfers default risk: the protection buyer pays a running premium, and receives
+$(1 - R) \times \text{notional}$ if a credit event occurs.
+
+\begin{keypoints}[The pricing identity]
+Set the premium leg equal to the protection leg. With survival probability $Q(t)$,
+discount factor $D(t)$ and recovery $R$:
+\[
+  \underbrace{s\!\int_0^T\! D(t)\,Q(t)\,\dd t}_{\text{premium}}
+  \;=\;
+  \underbrace{(1-R)\!\int_0^T\! D(t)\,\big(-\dd Q(t)\big)}_{\text{protection}} .
+\]
+Under a flat hazard rate $\lambda$ this collapses to the approximation every credit
+trader knows:
+\[
+  s \;\approx\; \lambda\,(1-R)
+  \qquad\Longleftrightarrow\qquad
+  \lambda \;\approx\; \frac{s}{1-R}.
+\]
+\end{keypoints}
+
+\begin{worked}[The credit triangle in practice]
+A five-year CDS trades at 200 bp with assumed recovery of 40\%. The implied hazard rate
+is $\lambda = 0.02 / 0.6 = 3.33\%$ per year, so the five-year cumulative risk-neutral
+default probability is $1 - e^{-0.0333 \times 5} \approx 15.3\%$.
+
+Now the point of the exercise: if the true recovery turns out to be 20\% rather than 40\%,
+the same 200 bp implies $\lambda = 0.02/0.8 = 2.5\%$ and a cumulative probability of
+11.8\%. \textbf{The market quotes a spread, not a default probability} --- extracting
+one requires a recovery assumption, and the answer moves materially with it. Say this
+whenever asked to convert a spread into a probability.
+\end{worked}
+
+\begin{keypoints}[Mechanics worth knowing]
+\begin{itemize}
+  \item Standard contracts trade on fixed coupons (100 bp for investment grade, 500 bp
+        for high yield) with an upfront payment settling the difference.
+  \item \textbf{Credit events}: bankruptcy, failure to pay, and --- outside the US for
+        corporates --- restructuring. Which events are included is a negotiated contract
+        term, not a market constant.
+  \item Settlement is by auction, which establishes a single recovery rate for all
+        contracts on that reference entity.
+  \item \textbf{DV01 / risky duration}: the change in value per basis point of spread.
+        This, not notional, is how a credit book measures its exposure.
+\end{itemize}
+\end{keypoints}
+
+% =====================================================================
+\section{The CDS--Cash Basis}
+% =====================================================================
+
+\[
+  \text{Basis} \;=\; \text{CDS spread} \;-\; \text{cash bond spread (Z or asset swap)}.
+\]
+In theory the two should match: buying a bond and buying protection on it produces a
+near-riskless position, so the difference should be arbitraged away. In practice the
+basis is persistently non-zero.
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{Drives basis positive} (CDS $>$ cash) & \textbf{Drives basis negative} (CDS $<$ cash) \\
+\midrule
+Cheapest-to-deliver option for the protection buyer &
+  Funding costs: the cash bond must be financed on balance sheet \\[3pt]
+CDS covers restructuring events a bond may not &
+  Counterparty risk on the protection seller \\[3pt]
+Difficulty shorting the cash bond &
+  Bond trading below par caps the loss a bondholder can suffer \\[3pt]
+Structured product flow bidding protection &
+  Balance-sheet and capital constraints on dealers \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{trading}
+The negative basis trade --- buy the bond, buy protection, capture the difference --- was
+a widely used strategy before 2008 and produced catastrophic losses in it. The trade is
+not riskless: it is funded, so a funding squeeze forces liquidation, and it carries
+counterparty risk to the protection seller precisely when protection is most valuable.
+Being able to explain why the ``arbitrage'' blew up is a much better answer than being
+able to define the basis.
+\end{trading}
+
+% =====================================================================
+\section{Interview Problems}
+% =====================================================================
+
+\begin{problem}[Spread to probability]
+A bond trades at a 300 bp spread. What is the market-implied annual default probability?
+\end{problem}
+\begin{solution}
+Only with a recovery assumption. Using the credit triangle with $R = 40\%$:
+$\lambda \approx 0.03/0.6 = 5\%$ per year. Two caveats that should accompany the number:
+this is a \emph{risk-neutral} probability, typically two to three times the historical
+rate for the same rating, and the spread also contains liquidity and risk premia, so
+attributing all 300 bp to default is an overstatement of expected loss.
+\end{solution}
+
+\begin{problem}[Curve shape]
+An issuer's CDS curve is inverted --- one-year protection costs more than five-year. What
+does that tell you?
+\end{problem}
+\begin{solution}
+Severe near-term distress. The market is pricing a high probability of default very soon;
+conditional on surviving the next year, the entity is expected to be materially safer
+(refinancing completed, asset sale closed, restructuring resolved). Inversion is a
+standard distress signal and is usually accompanied by bonds converging to a
+recovery-based price regardless of maturity --- at which point the curve stops meaning
+anything and everything trades on recovery.
+\end{solution}
+
+\begin{problem}[Hedging]
+You own \$10m of a bond with spread DV01 of \$4{,}500. How much CDS notional hedges the
+spread risk?
+\end{problem}
+\begin{solution}
+Match spread DV01, not notional. If the five-year CDS has a risky duration of about 4.5,
+its DV01 per \$1m notional is roughly \$450, so you need about \$10m notional of
+protection. The subtlety worth adding: this hedges \emph{spread} risk, not \emph{jump to
+default} risk, and it leaves you exposed to the basis. A hedge that is DV01-neutral can
+still lose substantially if the basis moves.
+\end{solution}
+
+\begin{problem}[Conceptual]
+Two bonds from the same issuer, same seniority, same maturity, trade at 250 and 310 bp.
+Arbitrage?
+\end{problem}
+\begin{solution}
+Investigate before claiming. Legitimate explanations: different covenants, different
+issue size and therefore liquidity, one is index-eligible and the other is not, different
+currency with a cross-currency basis, one is on special in repo, or the cheap one is
+simply not actually tradable at the screen price. Genuine arbitrage between identical
+claims on the same issuer is rare; the interview is testing whether you reach for the
+technicals before crying mispricing.
+\end{solution}
+
+\begin{keypoints}[Ten-second summary]
+Z-spread for bullets, OAS when there is optionality. Spread is expected loss plus risk
+premium plus liquidity, and expected loss is usually the smallest piece. The credit
+triangle $s \approx \lambda(1-R)$ converts spread to hazard rate, but only given a
+recovery assumption. The CDS--cash basis is persistent and driven by funding, delivery
+options and counterparty risk --- it is not free money.
+\end{keypoints}
+
+\end{document}

@@ -1,0 +1,456 @@
+%% statistical-distributions.tex
+%% Part of the Interview Prep archive. Styling lives in shared/quantprep.sty.
+\documentclass[11pt]{article}
+\usepackage{../shared/quantprep}
+
+\doctitle{Statistical Distributions}{The families that show up on the desk}
+
+\begin{document}
+\makeheader
+\vspace{-2.5em}
+\begin{center}\rule{0.85\textwidth}{0.6pt}\end{center}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{Introduction}
+A \textbf{statistical distribution} is a parameterized function giving the
+probabilities of outcomes for a random variable. Distributions are either
+\emph{discrete} (countable outcomes) or \emph{continuous} (outcomes over an
+interval). For quant interviews and desk work, you must (1) recognise which
+distribution a situation calls for, (2) recall its PMF/PDF, mean and variance
+on demand, and (3) know how the distributions interconnect.
+
+\begin{keybox}{Cheat Sheet --- Means and Variances}
+\renewcommand{\arraystretch}{1.4}
+\begin{center}
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Distribution} & \textbf{Support} & $\mathbb{E}[X]$ & $\mathrm{Var}(X)$\\
+\midrule
+Bernoulli$(p)$        & $\{0,1\}$        & $p$               & $p(1-p)$\\
+Binomial$(n,p)$       & $\{0,\dots,n\}$  & $np$              & $np(1-p)$\\
+Geometric$(p)$ \tiny(\#failures) & $\{0,1,\dots\}$ & $\frac{1-p}{p}$ & $\frac{1-p}{p^2}$\\
+Uniform$(a,b)$        & $[a,b]$          & $\frac{a+b}{2}$   & $\frac{(b-a)^2}{12}$\\
+Normal$(\mu,\sigma^2)$& $\mathbb{R}$     & $\mu$             & $\sigma^2$\\
+Poisson$(\lambda)$    & $\{0,1,\dots\}$  & $\lambda$         & $\lambda$\\
+Exponential$(\lambda)$& $[0,\infty)$     & $\frac{1}{\lambda}$ & $\frac{1}{\lambda^2}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{keybox}
+
+% =====================================================================
+\section{Bernoulli Distribution}
+A discrete distribution for a single trial with two outcomes
+(``success''/``failure''). Let $X=1$ on success with probability $p$.
+
+\[
+P(X=x) = p^x (1-p)^{1-x}, \qquad x \in \{0,1\}.
+\]
+\[
+\mathbb{E}[X] = p, \qquad \mathrm{Var}(X) = p(1-p).
+\]
+
+\noindent Variance is maximised at $p=\tfrac12$ (maximum uncertainty) and zero at $p\in\{0,1\}$.
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=10cm,height=5cm,ybar,bar width=18pt,
+  xtick={0,1},xticklabels={Failure ($x=0$),Success ($x=1$)},
+  ymin=0,ymax=1,ylabel={Probability},
+  nodes near coords,nodes near coords style={font=\small},
+  title={Bernoulli PMF, $p=0.7$}]
+\addplot[fill=accent!60] coordinates {(0,0.3) (1,0.7)};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+
+\begin{lstlisting}
+import numpy as np
+# fair: equal success/failure probability
+np.random.choice(['success','failure'], p=(0.5, 0.5))
+# biased coin
+np.random.choice(['success','failure'], p=(0.9, 0.1))
+\end{lstlisting}
+
+\begin{exbox}{Worked Example}
+A market-making fill happens on a quote with probability $p=0.3$. The indicator
+$X=1$ if filled. Then $\mathbb{E}[X]=0.3$ and $\mathrm{Var}(X)=0.3\cdot0.7=0.21$.
+Over many independent quotes the long-run fill \emph{rate} converges to $0.3$.
+\end{exbox}
+
+\begin{quantbox}
+Any binary event --- a fill/no-fill, an up/down tick, a default/no-default ---
+is Bernoulli. It is the atom from which the binomial classifier and logistic
+regression are built.
+\end{quantbox}
+
+% =====================================================================
+\section{Binomial Distribution}
+The number of successes $X$ in $n$ i.i.d.\ Bernoulli$(p)$ trials.
+Assumptions: two outcomes per trial, $n$ fixed identical trials, independence,
+constant $p$.
+
+\[
+P(X=x) = \binom{n}{x} p^x (1-p)^{n-x}, \qquad x \in \{0,\dots,n\}.
+\]
+\[
+\mathbb{E}[X] = np, \qquad \mathrm{Var}(X) = np(1-p).
+\]
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=12cm,height=5.5cm,ybar,bar width=3pt,
+  xlabel={Number of successes $x$},ylabel={$P(X=x)$},
+  ymin=0,xmin=20,xmax=80,
+  title={Binomial PMF, $n=100$, $p=0.5$ (mean $\approx np=50$)}]
+\addplot[fill=accent!60,draw=accent] coordinates {
+(35,0.0009)(36,0.0016)(37,0.0027)(38,0.0043)(39,0.0065)(40,0.0093)
+(41,0.0127)(42,0.0166)(43,0.0210)(44,0.0257)(45,0.0301)(46,0.0342)
+(47,0.0375)(48,0.0397)(49,0.0405)(50,0.0398)(51,0.0380)(52,0.0349)
+(53,0.0309)(54,0.0263)(55,0.0217)(56,0.0172)(57,0.0131)(58,0.0096)
+(59,0.0068)(60,0.0046)(61,0.0030)(62,0.0019)(63,0.0012)(64,0.0007)(65,0.0004)};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+
+\begin{lstlisting}
+n, p, size = 100, 0.5, 1000
+binomial = np.random.binomial(n, p, size)
+plt.hist(binomial)
+
+# n = 1 recovers Bernoulli
+bernoulli = np.random.binomial(1, 0.5, 10000)
+plt.hist(bernoulli)
+\end{lstlisting}
+
+\begin{exbox}{Worked Example}
+A strategy takes 20 independent trades, each profitable with probability $p=0.55$.
+The expected number of winners is $np = 11$, with variance
+$np(1-p)=20(0.55)(0.45)=4.95$ (sd $\approx 2.22$). The probability of $\geq 15$ winners is
+$\sum_{x=15}^{20}\binom{20}{x}(0.55)^x(0.45)^{20-x}\approx 0.055$.
+\end{exbox}
+
+\begin{quantbox}
+Binomial governs hit-rate questions: ``Given my win rate, what's the chance of
+$k$ winning days this month?'' It also underlies the Cox--Ross--Rubinstein
+binomial option-pricing tree.
+\end{quantbox}
+
+% =====================================================================
+\section{Geometric Distribution}
+Number of \emph{failures} $X$ before the first success in i.i.d.\ Bernoulli$(p)$
+trials (memoryless discrete distribution).
+
+\[
+P(X=x) = (1-p)^x\, p, \qquad x \in \{0,1,2,\dots\}.
+\]
+\[
+\mathbb{E}[X] = \frac{1-p}{p}, \qquad \mathrm{Var}(X) = \frac{1-p}{p^2}.
+\]
+If instead $Y$ counts the number of \emph{trials} to first success,
+$\mathbb{E}[Y]=\tfrac1p$, $\mathrm{Var}(Y)=\tfrac{1-p}{p^2}$.
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=11cm,height=5cm,ybar,bar width=10pt,
+  xlabel={Failures before first success $x$},ylabel={$P(X=x)$},
+  ymin=0,xtick={0,1,2,3,4,5,6,7,8},
+  title={Geometric PMF, $p=0.5$ (mean $=(1-p)/p=1$)}]
+\addplot[fill=accent!60] coordinates {
+(0,0.5)(1,0.25)(2,0.125)(3,0.0625)(4,0.03125)(5,0.0156)(6,0.0078)(7,0.0039)(8,0.0020)};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+
+\begin{lstlisting}
+geometric, failure, n, p = [], 0, 0, 0.5
+while n < 10000:
+    result = np.random.choice(['success','failure'], p=(p, 1-p))
+    if result == 'failure':
+        failure += 1
+    else:
+        geometric.append(failure)
+        failure = 0
+        n += 1
+plt.hist(geometric)
+plt.axvline(np.mean(geometric), color='red')
+\end{lstlisting}
+
+\begin{exbox}{Worked Example}
+A mean-reversion signal fires correctly with $p=0.2$. Expected number of false
+signals before the first correct one is $(1-p)/p = 4$. The memoryless property
+means after 10 misses, the expected wait is \emph{still} 4 --- past failures
+carry no information.
+\end{exbox}
+
+% =====================================================================
+\section{Uniform Distribution}
+Equally likely outcomes. Continuous case on $[a,b]$:
+\[
+f(x) = \frac{1}{b-a},\ \ a\le x\le b;\qquad
+\mathbb{E}[X]=\frac{a+b}{2},\quad \mathrm{Var}(X)=\frac{(b-a)^2}{12}.
+\]
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=11cm,height=4.5cm,
+  xlabel={$x$},ylabel={$f(x)$},ymin=0,ymax=1.4,xmin=1,xmax=4,
+  title={Uniform PDF on $[2,3]$, height $=1/(b-a)=1$}]
+\addplot[accent,very thick] coordinates {(1,0)(2,0)};
+\addplot[accent,very thick] coordinates {(2,1)(3,1)};
+\addplot[accent,very thick] coordinates {(3,0)(4,0)};
+\addplot[accent,very thick,dashed] coordinates {(2,0)(2,1)};
+\addplot[accent,very thick,dashed] coordinates {(3,0)(3,1)};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+
+\begin{lstlisting}
+np.random.uniform(0, 1, size=10000)          # U(0,1)
+def uniform(a, b):                             # U(a,b) from U(0,1)
+    return a + (b-a) * np.random.uniform(0, 1, size=10000)
+\end{lstlisting}
+
+\begin{quantbox}
+$U(0,1)$ is the seed of every Monte Carlo engine: inverse-transform sampling
+turns uniforms into any target distribution. Pricing path-dependent options
+starts here.
+\end{quantbox}
+
+% =====================================================================
+\section{Normal (Gaussian) Distribution}
+The workhorse continuous distribution, justified by the Central Limit Theorem.
+\[
+f(x)=\frac{1}{\sigma\sqrt{2\pi}}\exp\!\left(-\frac{(x-\mu)^2}{2\sigma^2}\right),
+\qquad \mathbb{E}[X]=\mu,\ \mathrm{Var}(X)=\sigma^2.
+\]
+For the standard normal ($\mu=0,\sigma=1$) the $68$--$95$--$99.7$ rule holds.
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=12cm,height=5.5cm,
+  xlabel={$x$},ylabel={$f(x)$},ymin=0,xmin=-4,xmax=4,
+  title={Standard Normal PDF with $\pm1\sigma$ band ($\approx 68\%$)},
+  domain=-4:4,samples=200]
+\addplot[name path=curve,accent,very thick]{1/sqrt(2*pi)*exp(-x^2/2)};
+\path[name path=axis] (-1,0) -- (1,0);
+\addplot[accent!20] fill between[of=curve and axis,soft clip={domain=-1:1}];
+\draw[dashed] (axis cs:0,0) -- (axis cs:0,0.4);
+\end{axis}
+\end{tikzpicture}
+\end{center}
+
+\begin{lstlisting}
+np.random.normal(mu, sigma, 1000)
+
+# Or build it from the CLT
+def clt(N, n):
+    population = np.random.random(size=N)
+    means = []
+    for _ in range(n):
+        idx = np.random.randint(0, N, n)
+        means.append(population[idx].mean())
+    return plt.hist(means)
+clt(10000, 1000)
+\end{lstlisting}
+
+\begin{exbox}{Worked Example}
+Daily log-returns are modelled as $\mathcal{N}(0.0004,\,0.012^2)$. A one-day
+$95\%$ VaR uses the $5\%$ quantile $z_{0.05}=-1.645$:
+$\text{VaR}=-(\mu + z_{0.05}\sigma)= -(0.0004 - 1.645\cdot0.012)\approx 1.93\%$
+of the position.
+\end{exbox}
+
+\begin{quantbox}
+Least-squares regression assumes $\mathcal{N}(0,\sigma^2)$ residuals.
+The Black--Scholes model assumes log-normal prices (normal log-returns).
+Hypothesis tests, $p$-values and confidence intervals all lean on the normal
+and its relatives (Student-$t$, $\chi^2$).
+\end{quantbox}
+
+% =====================================================================
+\section{Poisson Distribution}
+Counts of events in a fixed interval, with rate $\lambda$. It is the
+$n\to\infty,\ p\to 0$ limit of Binomial with $np=\lambda$.
+\[
+P(X=x) = \frac{\lambda^x e^{-\lambda}}{x!},\qquad x\in\{0,1,2,\dots\};
+\quad \mathbb{E}[X]=\mathrm{Var}(X)=\lambda.
+\]
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=12cm,height=5cm,ybar,bar width=9pt,
+  xlabel={Number of events $x$},ylabel={$P(X=x)$},ymin=0,
+  xtick={0,1,2,3,4,5,6,7,8,9,10},
+  title={Poisson PMF, $\lambda=3$}]
+\addplot[fill=accent!60] coordinates {
+(0,0.0498)(1,0.1494)(2,0.2240)(3,0.2240)(4,0.1680)(5,0.1008)
+(6,0.0504)(7,0.0216)(8,0.0081)(9,0.0027)(10,0.0008)};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+
+\begin{lstlisting}
+lam = 1
+poi = np.random.poisson(lam=lam, size=1000)
+plt.hist(poi); plt.axvline(x=lam, c='red')
+\end{lstlisting}
+
+\begin{exbox}{Worked Example}
+An exchange feed delivers on average $\lambda=3$ trades per millisecond.
+$P(\text{0 trades in a ms}) = e^{-3}\approx 0.0498$. The probability of more
+than 5 trades is $1-\sum_{x=0}^{5}\frac{3^x e^{-3}}{x!}\approx 0.084$.
+\end{exbox}
+
+\begin{quantbox}
+Poisson models order-flow arrivals, jump counts in jump-diffusion models, and
+credit-default event counts in a portfolio.
+\end{quantbox}
+
+% =====================================================================
+\section{Exponential Distribution}
+The continuous, memoryless waiting time \emph{between} Poisson events of rate
+$\lambda$. Derive via the CDF: $P(\text{0 events in }\omega)=e^{-\lambda\omega}$,
+so $F(\omega)=1-e^{-\lambda\omega}$, and
+\[
+f(x)=\lambda e^{-\lambda x},\ x\ge0;\qquad
+\mathbb{E}[X]=\frac1\lambda,\quad \mathrm{Var}(X)=\frac1{\lambda^2}.
+\]
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=12cm,height=5cm,
+  xlabel={Waiting time $x$},ylabel={$f(x)$},ymin=0,xmin=0,xmax=5,
+  domain=0:5,samples=120,
+  title={Exponential PDF, $\lambda=1$ (mean $=1/\lambda=1$)}]
+\addplot[accent,very thick]{exp(-x)};
+\draw[dashed,exred] (axis cs:1,0) -- (axis cs:1,0.3679);
+\end{axis}
+\end{tikzpicture}
+\end{center}
+
+\begin{lstlisting}
+# Numpy uses the *scale* = 1/lambda convention
+scale = 2
+exp = np.random.exponential(scale, 10000)
+plt.hist(exp); plt.axvline(x=scale, c='red')
+
+# Inverse-transform sampling from U(0,1)
+rate = 1/20
+u = np.random.uniform(0, 1, size=1000)
+interval = [-np.log(1-x)/rate for x in u]
+plt.hist(interval)
+\end{lstlisting}
+
+\begin{exbox}{Worked Example}
+If trades arrive at $\lambda=3$ per second, the expected gap between trades is
+$1/3$ s. The chance the next trade takes more than 1 second:
+$P(X>1)=e^{-3}\approx 0.0498$. Memorylessness: having already waited 2 seconds,
+the expected remaining wait is still $1/3$ s.
+\end{exbox}
+
+% =====================================================================
+\section{Relationships Among Distributions}
+\begin{enumerate}[leftmargin=1.4em]
+\item Bernoulli is Binomial with $n=1$.
+\item As $n\to\infty,\ p\to0$ with $np=\lambda$ fixed, Binomial $\to$ Poisson.
+\item As $n\to\infty$ with $p$ fixed, Binomial $\to$ Normal (de Moivre--Laplace / CLT).
+\item If event counts over $[0,t]$ are Poisson$(\lambda)$, inter-arrival times are Exponential$(\lambda/t)$.
+\item Geometric (discrete) and Exponential (continuous) are the \emph{only}
+memoryless distributions:
+\[
+P(X > a+b \mid X > a) = P(X > b).
+\]
+\end{enumerate}
+
+\begin{center}
+\begin{tikzpicture}[node distance=1.0cm and 1.6cm,every node/.style={font=\small},
+  box/.style={draw=accent,fill=accent!8,rounded corners,minimum width=2.2cm,
+              minimum height=0.8cm,align=center},
+  arr/.style={->,>={Stealth[]},thick,accent}]
+\node[box] (bern) {Bernoulli};
+\node[box,right=of bern] (bin) {Binomial};
+\node[box,above right=of bin] (norm) {Normal};
+\node[box,below right=of bin] (pois) {Poisson};
+\node[box,right=2.4cm of pois] (exp) {Exponential};
+\node[box,below=1.4cm of bern] (geo) {Geometric};
+\draw[arr] (bern) -- node[above,font=\tiny]{$\times n$} (bin);
+\draw[arr] (bin) -- node[above,font=\tiny,sloped]{$n\to\infty$} (norm);
+\draw[arr] (bin) -- node[below,font=\tiny,sloped]{$np=\lambda$} (pois);
+\draw[arr] (pois) -- node[above,font=\tiny]{inter-arrival} (exp);
+\draw[arr] (bern) -- node[left,font=\tiny]{\# fails} (geo);
+\end{tikzpicture}
+\end{center}
+
+\begin{quantbox}
+Memorylessness is a favourite interview trap: ``A stock has gone up 5 days
+straight --- does that change tomorrow's odds under a random walk?'' If returns
+are i.i.d., the answer is no, the same way a used exponential battery is as good
+as new.
+\end{quantbox}
+
+% =====================================================================
+\section{Exercises}
+Solutions are at the end. Attempt them on paper first --- the goal is recall under
+pressure.
+
+\begin{exercise}
+A coin shows heads with $p=0.6$. You flip it 10 times. Give $\mathbb{E}[X]$ and
+$\mathrm{Var}(X)$ for the number of heads, and compute $P(X=6)$.
+\end{exercise}
+
+\begin{exercise}
+Trades arrive Poisson with $\lambda=4$ per minute. (a) $P(\text{exactly 2 in a
+minute})$? (b) Distribution and mean of the time between consecutive trades?
+\end{exercise}
+
+\begin{exercise}
+A signal is profitable with probability $0.25$ each time it fires, independently.
+What is the expected number of unprofitable fires before the first profitable one,
+and why does ``it's due'' reasoning fail here?
+\end{exercise}
+
+\begin{exercise}
+$X\sim\mathcal{N}(0,1)$. Using the $68$--$95$--$99.7$ rule, estimate
+$P(-2 \le X \le 1)$.
+\end{exercise}
+
+\begin{exercise}
+$U\sim\text{Uniform}(0,1)$. Show that $-\tfrac1\lambda\ln(1-U)$ is
+Exponential$(\lambda)$, and explain why this matters for Monte Carlo pricing.
+\end{exercise}
+
+\begin{exercise}[Interview classic]
+You win \$1 with probability $p$ and lose \$1 with probability $1-p$ each round,
+independently. Over $n$ rounds, what are the mean and variance of your total P\&L?
+\end{exercise}
+
+% ---------------------------------------------------------------------
+\subsection*{Solutions}
+\begin{enumerate}[leftmargin=1.6em]
+\item Binomial$(10,0.6)$: $\mathbb{E}[X]=6$, $\mathrm{Var}(X)=10(0.6)(0.4)=2.4$.
+$P(X=6)=\binom{10}{6}(0.6)^6(0.4)^4\approx 0.2508$.
+\item (a) $P(X=2)=\frac{4^2 e^{-4}}{2!}=8e^{-4}\approx 0.1465$. (b) Inter-arrival
+times are Exponential$(4)$ with mean $1/4$ minute $=15$ s.
+\item Geometric: expected failures $=(1-p)/p = 0.75/0.25 = 3$. ``It's due''
+fails because trials are independent and the distribution is memoryless --- past
+misses don't raise the next success probability.
+\item $P(-2\le X\le1)=P(-2\le X\le0)+P(0\le X\le1)\approx 0.475 + 0.34 = 0.815$
+(true value $\approx 0.8186$).
+\item $F(x)=1-e^{-\lambda x}$. Set $U=F(X)\Rightarrow X=F^{-1}(U)=-\tfrac1\lambda
+\ln(1-U)$. Since $U\sim\text{Uniform}(0,1)$, $X$ is Exponential$(\lambda)$.
+This inverse-transform trick generates arbitrary distributions from uniforms ---
+the foundation of Monte Carlo simulation.
+\item Per round mean $= p - (1-p) = 2p-1$; variance $=\mathbb{E}[X^2]-\mathbb{E}[X]^2
+= 1-(2p-1)^2 = 4p(1-p)$. Over $n$ independent rounds:
+mean $= n(2p-1)$, variance $= 4np(1-p)$ (sd grows like $\sqrt n$).
+\end{enumerate}
+
+\vspace{1em}
+\begin{center}\rule{0.85\textwidth}{0.6pt}\end{center}
+\begin{center}\small End of guide --- good luck with the prep.\end{center}
+
+\end{document}

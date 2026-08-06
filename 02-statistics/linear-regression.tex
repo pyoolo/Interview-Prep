@@ -1,0 +1,208 @@
+%% linear-regression.tex
+%% Part of the Interview Prep archive. Styling lives in shared/quantprep.sty.
+\documentclass[11pt]{article}
+\usepackage{../shared/quantprep}
+
+\doctitle{Linear Regression}{OLS, its assumptions, and the ways it lies to you}
+
+\begin{document}
+\makeheader
+
+\begin{keypoints}[How to use this guide]
+Regression is the most-used and most-abused tool in quantitative finance. Interviewers
+test three things: whether you can derive OLS, whether you know which assumption each
+diagnostic protects, and whether you recognise the failure modes that make a beautiful
+$R^2$ worthless. The third is where candidates are separated.
+\end{keypoints}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{The Estimator}
+% =====================================================================
+
+Model $y = X\beta + \varepsilon$ with $X$ an $n\times k$ design matrix. OLS minimises the
+sum of squared residuals:
+\[
+  \hat\beta = \argmin_\beta \|y - X\beta\|^2 = (X^\top X)^{-1}X^\top y .
+\]
+In the single-regressor case this reduces to the form worth carrying in your head:
+\[
+  \hat\beta_1 = \frac{\Cov(x,y)}{\Var(x)} = \Corr(x,y)\cdot\frac{\SD(y)}{\SD(x)} .
+\]
+
+\begin{keypoints}[Geometric reading]
+$\hat y = X(X^\top X)^{-1}X^\top y = Hy$ is the orthogonal projection of $y$ onto the
+column space of $X$. The residual $y - \hat y$ is orthogonal to every regressor by
+construction. This is why OLS residuals always have zero correlation with the regressors
+--- it is an algebraic identity, not evidence that the model is correct.
+\end{keypoints}
+
+Under the Gauss--Markov conditions --- linearity, exogeneity $\E[\varepsilon\mid X]=0$,
+homoskedasticity, no autocorrelation, full rank --- OLS is BLUE: the best linear unbiased
+estimator, with
+\[
+  \Var(\hat\beta) = \sigma^2 (X^\top X)^{-1}.
+\]
+Normality of errors is \emph{not} needed for BLUE; it is needed only for exact $t$ and
+$F$ distributions in small samples.
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\begin{axis}[qpaxis, xlabel={market excess return (\%)}, ylabel={stock excess return (\%)},
+             height=4.8cm, xmin=-4, xmax=4, ymin=-6, ymax=6]
+\addplot[only marks, mark size=1.2pt, qpslate] coordinates {
+(-3.1,-4.2) (-2.7,-3.1) (-2.4,-4.0) (-2.0,-2.2) (-1.8,-3.0) (-1.5,-1.1) (-1.2,-2.4)
+(-1.0,-0.6) (-0.8,-1.9) (-0.5,0.4) (-0.3,-1.2) (0.0,0.2) (0.2,1.4) (0.4,-0.5)
+(0.7,1.9) (0.9,0.6) (1.1,2.3) (1.4,1.2) (1.6,2.9) (1.9,1.7) (2.2,3.4) (2.5,2.1)
+(2.8,4.3) (3.2,3.0) (3.5,4.9)};
+\addplot[qpplot, domain=-4:4, samples=2]{1.25*x + 0.1};
+\node[font=\footnotesize, qpplot, anchor=north west] at (axis cs:-3.8,5.6)
+  {$\hat y = 0.10 + 1.25x$, \; $\beta > 1$};
+\end{axis}
+\end{tikzpicture}
+\caption{The market model. The slope is beta, the intercept is alpha, and the scatter
+around the line is idiosyncratic risk --- the part a market hedge cannot remove.}
+\end{figure}
+
+% =====================================================================
+\section{Assumptions and What Breaks When They Fail}
+% =====================================================================
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}l X X@{}}
+\toprule
+\textbf{Violation} & \textbf{Consequence} & \textbf{Fix} \\
+\midrule
+Heteroskedasticity &
+  $\hat\beta$ still unbiased; standard errors wrong &
+  White / robust standard errors \\[3pt]
+Autocorrelation &
+  Unbiased but inefficient; $t$-stats badly inflated &
+  Newey--West standard errors \\[3pt]
+Endogeneity &
+  $\hat\beta$ \emph{biased and inconsistent} --- fatal &
+  Instrumental variables, natural experiment \\[3pt]
+Multicollinearity &
+  Unbiased but unstable; huge standard errors, flipping signs &
+  Drop or combine regressors, ridge, PCA \\[3pt]
+Omitted variable &
+  Biased in the direction of the omitted variable's correlation &
+  Include it, or use fixed effects \\[3pt]
+Outliers &
+  Squared loss gives extreme points enormous leverage &
+  Robust regression, winsorising, inspect first \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{keypoints}[The hierarchy that matters]
+Heteroskedasticity and autocorrelation break your \emph{inference} --- the coefficient is
+still centred on the truth, you just cannot trust the $t$-stat. Endogeneity breaks the
+\emph{coefficient itself}. If an interviewer asks which violation worries you most, the
+answer is endogeneity, because no amount of data fixes it and no robust standard error
+patches it.
+\end{keypoints}
+
+\begin{pitfall}[$R^2$ is not a measure of correctness]
+$R^2$ measures explained variance in-sample, and it never decreases when you add a
+regressor --- even a random one. A regression of one non-stationary series on another
+routinely gives $R^2$ above 0.9 with no relationship whatsoever (spurious regression).
+Conversely, a genuine trading signal with an $R^2$ of 0.01 can be extremely valuable:
+predicting 1\% of the variance of returns is a strong edge. In finance, low $R^2$ is
+normal and high $R^2$ is suspicious.
+\end{pitfall}
+
+% =====================================================================
+\section{Financial Applications}
+% =====================================================================
+
+\begin{itemize}
+  \item \textbf{CAPM / market model}: $r_i - r_f = \alpha + \beta(r_m - r_f) + \varepsilon$.
+        Beta is the hedge ratio, alpha is the claim of skill, and the residual variance is
+        what diversification is for.
+  \item \textbf{Factor models}: Fama--French and its descendants regress returns on
+        market, size, value, momentum, quality. The practical use is attribution --- is
+        this manager's return alpha, or is it beta to a factor you could buy cheaply?
+  \item \textbf{Hedge ratios}: regressing a bond's price change on a benchmark's gives the
+        DV01-neutral ratio; regressing one leg of a spread on the other gives the
+        beta-weighted hedge.
+  \item \textbf{Pairs trading}: the cointegrating regression $y_t = \alpha + \beta x_t +
+        u_t$ defines the spread $u_t$, which is traded on the assumption that it is
+        stationary.
+\end{itemize}
+
+\begin{trading}
+The distinction between a \emph{one-to-one} and a \emph{beta-weighted} hedge comes up
+constantly. If a corporate bond has a regression beta of 0.7 to the Treasury benchmark,
+hedging DV01 one-for-one leaves you systematically over-hedged. Getting this right is
+the difference between a spread position and an accidental directional rates bet.
+\end{trading}
+
+% =====================================================================
+\section{Interview Problems}
+% =====================================================================
+
+\begin{problem}[Regression to the mean]
+Regress $y$ on $x$ and separately $x$ on $y$, with correlation $0.5$ and equal standard
+deviations. Are the two slopes reciprocals?
+\end{problem}
+\begin{solution}
+No. $\hat\beta_{y|x} = \rho\,\sigma_y/\sigma_x = 0.5$ and
+$\hat\beta_{x|y} = \rho\,\sigma_x/\sigma_y = 0.5$. Their product is $\rho^2 = 0.25$, not
+$1$. The two lines differ unless $|\rho|=1$. This is regression to the mean stated
+algebraically: predicting either variable from the other pulls the prediction towards
+the mean, in both directions simultaneously --- which sounds paradoxical only if you
+think of regression as describing a physical relationship rather than a conditional
+expectation.
+\end{solution}
+
+\begin{problem}[Omitted variable bias, signed]
+You regress fund returns on market returns and find $\alpha > 0$. A colleague notes you
+omitted a momentum factor to which the fund is positively exposed, and which had positive
+returns in the sample. What happens to alpha when you include it?
+\end{problem}
+\begin{solution}
+Alpha falls. The omitted-variable bias formula says the bias in the included coefficients
+equals the omitted variable's coefficient times its regression on the included ones ---
+here the momentum exposure was being absorbed into the intercept because momentum
+returns were positive on average. What looked like skill was factor exposure. This is
+precisely the mechanism by which most claimed alpha disappears under a fuller model, and
+it is the standard interview version of the question.
+\end{solution}
+
+\begin{problem}[Adding a regressor]
+Why does adjusted $R^2$ exist, and can it decrease?
+\end{problem}
+\begin{solution}
+$R^2$ mechanically rises with any added regressor because the projection space grows.
+Adjusted $R^2 = 1 - (1-R^2)\frac{n-1}{n-k-1}$ penalises the parameter count and \emph{can}
+fall --- it decreases whenever the added variable's $t$-statistic is below 1 in absolute
+value. It is a weak penalty though; for model selection with many candidates, AIC, BIC or
+out-of-sample validation are far more reliable.
+\end{solution}
+
+\begin{problem}[Practical]
+Your backtest regresses tomorrow's return on ten signals and gets $R^2 = 0.35$. Are you
+pleased?
+\end{problem}
+\begin{solution}
+Deeply suspicious. Daily return predictability of that magnitude does not exist in liquid
+markets. The likely causes, in order of probability: lookahead bias (a signal that uses
+information not available at the time), survivorship bias in the universe, overfitting
+across ten signals on a short sample, or a data alignment error putting tomorrow's return
+on today's row. The correct next step is to check the timestamp alignment before
+celebrating anything. Naming lookahead bias first is what an experienced answer sounds like.
+\end{solution}
+
+\begin{keypoints}[Ten-second summary]
+$\hat\beta = (X^\top X)^{-1}X^\top y$ is a projection; the single-variable slope is
+$\Corr \times \SD_y/\SD_x$. Heteroskedasticity and autocorrelation corrupt standard
+errors, endogeneity corrupts the estimate itself. $R^2$ never falls when you add
+regressors, so it is not a model check; in finance, an $R^2$ of 0.01 can be a real edge
+and an $R^2$ of 0.35 on daily returns is almost certainly a bug.
+\end{keypoints}
+
+\end{document}

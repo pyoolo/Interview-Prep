@@ -1,0 +1,249 @@
+%% options-greeks.tex
+%% Part of the Interview Prep archive. Styling lives in shared/quantprep.sty.
+\documentclass[11pt]{article}
+\usepackage{../shared/quantprep}
+
+\doctitle{The Greeks}{Sensitivities, hedging, and what a trader actually watches}
+
+\begin{document}
+\makeheader
+
+\begin{keypoints}[How to use this guide]
+The Greeks are where options interviews stop being mathematical and start being about
+risk management. You need the formulas, but far more importantly you need to describe
+the \emph{shape} of each Greek across spot and time, and explain what a book looks like
+when it is long or short each one. Draw the curves by hand until you can do it from memory.
+\end{keypoints}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{The Five, in One Table}
+% =====================================================================
+
+Throughout, $\phi$ is the standard normal density and $N$ the cumulative distribution.
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}l l l X@{}}
+\toprule
+\textbf{Greek} & \textbf{Definition} & \textbf{Call formula} & \textbf{What it means} \\
+\midrule
+Delta $\Delta$ & $\partial V/\partial S$ & $N(d_1)$ &
+  Hedge ratio; shares per option. Also roughly the exercise probability. \\[3pt]
+Gamma $\Gamma$ & $\partial^2 V/\partial S^2$ & $\dfrac{\phi(d_1)}{S\sigma\sqrt{T}}$ &
+  How fast delta moves. Same for calls and puts. \\[3pt]
+Vega $\nu$ & $\partial V/\partial\sigma$ & $S\sqrt{T}\,\phi(d_1)$ &
+  Exposure to implied vol. Same for calls and puts. \\[3pt]
+Theta $\Theta$ & $\partial V/\partial t$ &
+  $-\dfrac{S\phi(d_1)\sigma}{2\sqrt{T}} - rKe^{-rT}N(d_2)$ &
+  Time decay. The rent you pay for gamma. \\[3pt]
+Rho $\rho$ & $\partial V/\partial r$ & $KTe^{-rT}N(d_2)$ &
+  Rate sensitivity. Matters for long-dated products. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{keypoints}[Facts that follow from put--call parity]
+Differentiating $C - P = S - Ke^{-rT}$:
+\begin{itemize}
+  \item $\Delta_C - \Delta_P = 1$, so $\Delta_P = N(d_1)-1$, always negative.
+  \item Gamma and vega are \emph{identical} for a call and put at the same strike. If
+        someone offers you ``more vega'' by switching from a call to a put, they are
+        confused.
+  \item Theta and rho differ, because the discounted strike term depends on $t$ and $r$.
+\end{itemize}
+\end{keypoints}
+
+% =====================================================================
+\section{Delta}
+% =====================================================================
+
+Delta answers: how many shares do I need to be flat? A call delta runs from $0$ deep
+out of the money to $1$ deep in the money, passing through roughly $0.5$ at the money.
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\begin{axis}[qpaxis, xlabel={spot $S$}, ylabel={call delta}, height=4.6cm,
+             domain=60:140, ymin=0, ymax=1.05, legend pos=north west, legend cell align=left]
+\addplot[qpplot, samples=120]{bsdelta(x,100,0.02,0.25,1)};
+\addplot[qpplotb, samples=120]{bsdelta(x,100,0.02,0.25,0.08)};
+\legend{$T=1$y, $T=1$m}
+\end{axis}
+\end{tikzpicture}
+\caption{Call delta, $K=100$, $\sigma=25\%$. As expiry approaches, delta converges to a
+step function: the option becomes a binary bet on finishing above the strike.}
+\end{figure}
+
+\begin{trading}
+That steepening is why the last day before expiry is dangerous for a short-gamma book.
+A one-month option's delta barely moves when spot shifts a point; a one-day option's
+delta can swing from 0.2 to 0.8 on the same move. The hedge you set in the morning is
+wrong by lunchtime, and every rehedge crosses the spread.
+\end{trading}
+
+\begin{pitfall}[Delta is not exactly the exercise probability]
+Delta is $N(d_1)$; the risk-neutral exercise probability is $N(d_2)$. They differ by
+$\sigma\sqrt{T}$ inside the argument, so for short-dated, low-vol options they are
+nearly equal, and for long-dated high-vol options they are not. Using ``delta as
+probability'' is a useful desk heuristic and a wrong answer to a precise question ---
+know which situation you are in.
+\end{pitfall}
+
+% =====================================================================
+\section{Gamma and Theta: the Central Trade-off}
+% =====================================================================
+
+Gamma is the curvature of the option value. It is largest at the money and, for a fixed
+strike, explodes as expiry approaches.
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\begin{axis}[qpaxis, xlabel={spot $S$}, ylabel={gamma}, height=4.6cm,
+             domain=70:130, legend pos=north west, legend cell align=left]
+\addplot[qpplot, samples=140]{bsgamma(x,100,0.02,0.25,1)};
+\addplot[qpplotb, samples=140]{bsgamma(x,100,0.02,0.25,0.25)};
+\addplot[qpslate, samples=200]{bsgamma(x,100,0.02,0.25,0.04)};
+\legend{$T=1$y, $T=3$m, $T=2$w}
+\end{axis}
+\end{tikzpicture}
+\caption{Gamma against spot for three maturities. Short-dated at-the-money gamma is
+enormous and highly localised; long-dated gamma is small but spread across strikes.}
+\end{figure}
+
+\begin{keypoints}[The gamma--theta relationship]
+For a delta-hedged position, the Black--Scholes PDE rearranges to
+\[
+  \Theta + \tfrac12\sigma^2 S^2\Gamma = rV - rS\Delta \;\approx\; 0 \text{ (for small } r).
+\]
+So $\Theta \approx -\tfrac12\sigma^2S^2\Gamma$: gamma and theta have opposite signs and
+are mechanically linked. You cannot buy convexity without paying decay. The daily P\&L of
+a delta-hedged book is approximately
+\[
+  \text{P\&L} \approx \tfrac12\Gamma S^2\left(\left(\tfrac{\Delta S}{S}\right)^{\!2} - \sigma^2\Delta t\right),
+\]
+which is positive exactly when the realised move beats the implied move.
+\end{keypoints}
+
+\begin{worked}[Sizing a gamma scalp]
+A book is long gamma such that $\Gamma S^2 = \$400{,}000$ per unit squared return.
+Implied vol is 20\%, so the daily implied move is $0.20/\sqrt{252} \approx 1.26\%$.
+Break-even daily theta is $\tfrac12 \times 400{,}000 \times (0.0126)^2 \approx \$31.8$k.
+If the stock moves 2\% today, gamma P\&L is
+$\tfrac12 \times 400{,}000 \times (0.02)^2 = \$80$k, netting roughly $\$48$k.
+If it moves 0.5\%, you collect $\$5$k against $\$31.8$k of decay and lose $\$26.8$k.
+Long gamma is a bet on realised exceeding implied, nothing more.
+\end{worked}
+
+\begin{pitfall}[Sign conventions]
+Long options means long gamma, long vega, short theta. Short options is the mirror:
+short gamma, short vega, long theta --- collecting decay and exposed to large moves.
+Most blow-ups in options trading are short-gamma books in a gapping market. Being crisp
+about these signs is table stakes.
+\end{pitfall}
+
+% =====================================================================
+\section{Vega}
+% =====================================================================
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\begin{axis}[qpaxis, xlabel={spot $S$}, ylabel={vega (per 1.00 of vol)}, height=4.6cm,
+             domain=60:140, legend pos=north west, legend cell align=left]
+\addplot[qpplot, samples=120]{bsvega(x,100,0.02,0.25,1)};
+\addplot[qpplotb, samples=120]{bsvega(x,100,0.02,0.25,0.25)};
+\legend{$T=1$y, $T=3$m}
+\end{axis}
+\end{tikzpicture}
+\caption{Vega peaks at the money and scales with $\sqrt{T}$. Long-dated options carry
+most of a book's vega; short-dated options carry most of its gamma.}
+\end{figure}
+
+\begin{keypoints}[The division of labour]
+Vega $\propto S\sqrt{T}\phi(d_1)$ and gamma $\propto \phi(d_1)/(S\sigma\sqrt{T})$.
+The $\sqrt{T}$ appears in the numerator for vega and the denominator for gamma. Hence the
+standing rule: \textbf{trade gamma with short-dated options, trade vega with long-dated
+options}. A trader with a view that the market will be choppy next week buys weeklies;
+a trader with a view that implied vol is too low buys one-year options.
+\end{keypoints}
+
+% =====================================================================
+\section{Second-Order Greeks Worth Naming}
+% =====================================================================
+
+\begin{itemize}
+  \item \textbf{Vanna} $= \partial^2V/\partial S\partial\sigma$: how delta changes when
+        vol moves. Central to risk-reversal positions and to skew trading.
+  \item \textbf{Volga} (vomma) $= \partial^2 V/\partial\sigma^2$: convexity in vol.
+        Wings have positive volga, which is why out-of-the-money options gain
+        disproportionately in a vol spike.
+  \item \textbf{Charm} $= \partial\Delta/\partial t$: delta decay. Matters over weekends
+        and into expiry, when hedges drift without the spot moving.
+\end{itemize}
+
+\begin{trading}
+Mentioning vanna and volga unprompted signals that you have thought about a real options
+book rather than a textbook. The standard framing: a vanilla book hedged for delta,
+gamma and vega still has residual risk to \emph{how} vol moves --- whether the whole
+surface shifts, or the skew steepens --- and vanna and volga are the coordinates of that
+residual.
+\end{trading}
+
+% =====================================================================
+\section{Interview Problems}
+% =====================================================================
+
+\begin{problem}[Hedging arithmetic]
+You are short 200 call contracts (100 shares each) with delta 0.35. What trade makes
+you delta neutral, and what happens if the stock rallies?
+\end{problem}
+\begin{solution}
+Short $200\times100\times0.35 = 7{,}000$ deltas, so buy 7,000 shares. Being short calls
+means short gamma: as the stock rallies, delta on the calls rises, your short delta grows,
+and you must buy \emph{more} shares into a rising market. Short gamma forces you to trade
+in the direction of the move --- buy high, sell low --- which is precisely why it pays
+you theta in compensation.
+\end{solution}
+
+\begin{problem}[Where is gamma largest?]
+For a fixed strike, is gamma maximised at the money in \emph{spot} or in \emph{time}?
+\end{problem}
+\begin{solution}
+Both, in the sense that gamma is maximised near the money and grows without bound as
+$T\to0$ for an exactly at-the-money option. Precisely: $\Gamma = \phi(d_1)/(S\sigma\sqrt{T})$,
+and for $S=K$ the $1/\sqrt{T}$ dominates, so gamma diverges. A subtlety worth adding: for
+a \emph{fixed} out-of-the-money strike, gamma goes to zero as $T\to0$, since the option
+becomes worthless. Gamma concentrates at the money as expiry approaches.
+\end{solution}
+
+\begin{problem}[A trap on vega]
+Your book is vega neutral. Are you insulated from a volatility move?
+\end{problem}
+\begin{solution}
+No, for three reasons. First, vega neutrality is usually computed as a parallel shift;
+if the term structure twists, a long-dated / short-dated offset leaves you exposed.
+Second, skew: being vega neutral across strikes does not mean neutral to a change in the
+shape of the smile. Third, volga: vega itself changes as vol moves, so neutrality holds
+only locally. A good answer names bucketed vega by expiry as the practical fix.
+\end{solution}
+
+\begin{problem}[Estimation without a calculator]
+A stock is at 50 with 40\% implied vol. Estimate the vega of a six-month at-the-money call.
+\end{problem}
+\begin{solution}
+Vega $= S\sqrt{T}\phi(d_1)$. At the money $d_1 \approx \tfrac12\sigma\sqrt{T} = 0.14$,
+so $\phi(d_1)\approx0.395$. Then vega $\approx 50\times0.707\times0.395 \approx 14$
+per unit of vol, i.e.\ about $0.14$ per volatility point. On a 100-share contract, one
+vol point is roughly \$14. The reusable shortcut is
+$\text{vega}_{\text{ATM}} \approx 0.4\,S\sqrt{T}$.
+\end{solution}
+
+\begin{keypoints}[Ten-second summary]
+Delta is the hedge, gamma is how fast the hedge goes stale, theta is what you pay for
+gamma, vega is exposure to the price of volatility itself. Gamma lives in short-dated
+options, vega in long-dated ones. Long options means long gamma, long vega, short theta;
+the whole game is whether realised volatility beats implied.
+\end{keypoints}
+
+\end{document}

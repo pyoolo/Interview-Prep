@@ -1,0 +1,264 @@
+%% ito-lemma.tex
+%% Part of the Interview Prep archive. Styling lives in shared/quantprep.sty.
+\documentclass[11pt]{article}
+\usepackage{../shared/quantprep}
+
+\doctitle{It\^o's Lemma}{The chain rule when the input has quadratic variation}
+
+\begin{document}
+\makeheader
+
+\begin{keypoints}[How to use this guide]
+It\^o's lemma is the highest-yield single result in a quant interview: it is short
+enough to be asked in five minutes and deep enough to separate candidates. You should
+be able to state it, sketch why the second-order term survives, and apply it to
+$\log S_t$ without hesitation. Everything else in derivatives pricing follows.
+\end{keypoints}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{Why the Ordinary Chain Rule Fails}
+% =====================================================================
+
+For a smooth function $f$ and a differentiable path $x(t)$, Taylor expansion gives
+\[
+  \dd f = f'(x)\,\dd x + \tfrac12 f''(x)\,(\dd x)^2 + \cdots
+\]
+and we discard $(\dd x)^2$ because it is $O(\dd t^2)$. That step is the whole content
+of the classical chain rule, and it is exactly the step that breaks for Brownian motion.
+
+Because $\dd W_t \sim \Normal(0,\dd t)$ has typical magnitude $\sqrt{\dd t}$, the square
+$(\dd W_t)^2$ is of order $\dd t$ --- the \emph{same} order as the term we are keeping.
+It cannot be discarded. Moreover, by the quadratic-variation result, $(\dd W_t)^2$ is
+not merely of order $\dd t$; it \emph{equals} $\dd t$ in the limit, with no randomness left.
+
+\begin{keypoints}[The multiplication table]
+\[
+\begin{array}{c|cc}
+ \times & \dd t & \dd W_t \\ \hline
+ \dd t     & 0    & 0 \\
+ \dd W_t   & 0    & \dd t
+\end{array}
+\]
+Read it as: $(\dd t)^2 = 0$, $\dd t \,\dd W_t = 0$, $(\dd W_t)^2 = \dd t$.
+Every It\^o computation you will ever do is an application of this table.
+\end{keypoints}
+
+% =====================================================================
+\section{The Lemma}
+% =====================================================================
+
+\begin{theorem}[It\^o's lemma, one dimension]
+Let $X_t$ satisfy $\dd X_t = a(X_t,t)\,\dd t + b(X_t,t)\,\dd W_t$ and let
+$f(x,t)$ be $C^{2,1}$. Then
+\[
+  \dd f(X_t,t) \;=\;
+  \underbrace{\left(\frac{\partial f}{\partial t}
+   + a\frac{\partial f}{\partial x}
+   + \frac{1}{2}b^{2}\frac{\partial^{2} f}{\partial x^{2}}\right)\dd t}_{\text{drift}}
+  \;+\;
+  \underbrace{b\,\frac{\partial f}{\partial x}\,\dd W_t}_{\text{diffusion}} .
+\]
+\end{theorem}
+
+The derivation is a two-line Taylor expansion plus the multiplication table:
+\[
+  \dd f = f_t\,\dd t + f_x\,\dd X + \tfrac12 f_{xx}\,(\dd X)^2,
+  \qquad
+  (\dd X)^2 = b^2 (\dd W)^2 = b^2\,\dd t .
+\]
+Substituting $\dd X = a\,\dd t + b\,\dd W$ and collecting terms gives the statement.
+
+\begin{keypoints}[What to say when asked ``what is It\^o's lemma?'']
+``It is the chain rule for functions of a stochastic process. Because Brownian motion
+has non-zero quadratic variation, the second-order Taylor term contributes at first
+order in $\dd t$, so you get an extra $\tfrac12 b^2 f_{xx}$ in the drift. The diffusion
+term is just $f_x$ times the original diffusion.'' Then write the formula.
+\end{keypoints}
+
+\begin{pitfall}[Where the correction does and does not appear]
+The It\^o correction lands in the \emph{drift} only. The volatility term is unchanged
+apart from the factor $f_x$. Candidates routinely try to put a $\tfrac12$ somewhere in
+the diffusion term; there is none.
+\end{pitfall}
+
+% =====================================================================
+\section{The Canonical Application: $\log S_t$}
+% =====================================================================
+
+Take geometric Brownian motion $\dd S_t = \mu S_t \dd t + \sigma S_t \dd W_t$ and
+$f(S) = \log S$, so $f' = 1/S$ and $f'' = -1/S^2$. Then
+\[
+  \dd(\log S_t)
+  = \left(\mu S \cdot \frac{1}{S} + \tfrac12 \sigma^2 S^2 \cdot \left(-\frac{1}{S^2}\right)\right)\dd t
+    + \sigma S \cdot \frac{1}{S}\,\dd W_t
+  = \left(\mu - \tfrac{\sigma^2}{2}\right)\dd t + \sigma\,\dd W_t .
+\]
+Integrating,
+\[
+  S_t = S_0 \exp\!\left(\left(\mu - \tfrac{\sigma^2}{2}\right)t + \sigma W_t\right).
+\]
+
+\begin{keypoints}[Read the result carefully]
+The price grows at rate $\mu$ in expectation, but the \emph{logarithm} drifts at
+$\mu - \sigma^2/2$. That gap is not an artefact of the algebra: it is the difference
+between arithmetic and geometric averaging, and it grows with volatility.
+\end{keypoints}
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\begin{axis}[qpaxis, xlabel={annual volatility $\sigma$},
+             ylabel={drag $\sigma^2/2$ (\%)}, height=4.6cm, domain=0:0.8,
+             xtick={0,0.2,0.4,0.6,0.8}, ytick={0,10,20,30}]
+\addplot[qpplot, samples=60]{100*x^2/2};
+\addplot[dashed, qpred, thin] coordinates {(0.3,0) (0.3,4.5)};
+\addplot[dashed, qpred, thin] coordinates {(0,4.5) (0.3,4.5)};
+\node[anchor=west, font=\footnotesize, qpred] at (axis cs:0.32,4.5) {$30\%$ vol $\Rightarrow$ $4.5\%$ drag};
+\end{axis}
+\end{tikzpicture}
+\caption{Volatility drag $\sigma^2/2$: the annual gap between the arithmetic growth rate
+$\mu$ and the growth rate actually experienced by a single path. It is quadratic, so it
+punishes high-volatility strategies disproportionately.}
+\end{figure}
+
+\begin{trading}
+Volatility drag is why leveraged ETFs decay in choppy markets, why a hedge fund with a
+higher Sharpe but lower vol can compound faster than a higher-return peer, and why
+$\E[S_T]$ is a misleading summary of what a levered position will actually do to you.
+A rough desk rule: at 30\% vol you give up about 450 basis points a year to the drag.
+\end{trading}
+
+% =====================================================================
+\section{Product Rule and the Multi-dimensional Case}
+% =====================================================================
+
+For two It\^o processes, the product rule acquires a cross term:
+\[
+  \dd(X_t Y_t) = X_t\,\dd Y_t + Y_t\,\dd X_t + \dd\langle X,Y\rangle_t ,
+\]
+where for $\dd X = a_X \dd t + b_X \dd W^{(1)}$ and $\dd Y = a_Y \dd t + b_Y \dd W^{(2)}$
+with $\dd W^{(1)}\dd W^{(2)} = \rho\,\dd t$ we have
+$\dd\langle X,Y\rangle_t = \rho\, b_X b_Y \,\dd t$.
+
+For $f(X_t, Y_t)$ the general form is
+\[
+  \dd f = f_x \dd X + f_y \dd Y
+        + \tfrac12 f_{xx}\,b_X^2 \dd t
+        + \tfrac12 f_{yy}\,b_Y^2 \dd t
+        + f_{xy}\,\rho\,b_X b_Y \,\dd t .
+\]
+
+\begin{worked}[Ratio of two GBMs --- a quanto-flavoured question]
+Let $\dd S_i = \mu_i S_i \dd t + \sigma_i S_i \dd W^{(i)}$ with correlation $\rho$, and
+set $R = S_1/S_2$. Applying the two-dimensional lemma to $f(x,y)=x/y$ and simplifying,
+\[
+  \frac{\dd R}{R} = \left(\mu_1 - \mu_2 + \sigma_2^2 - \rho\sigma_1\sigma_2\right)\dd t
+   + \sigma_1 \dd W^{(1)} - \sigma_2 \dd W^{(2)} .
+\]
+The ratio is again lognormal with volatility
+$\sigma_R = \sqrt{\sigma_1^2 + \sigma_2^2 - 2\rho\sigma_1\sigma_2}$. Notice the
+$+\sigma_2^2$ in the drift: dividing by a stochastic quantity is not the same as
+dividing by its expectation, and this term is exactly the correction that traders of
+cross-currency and relative-value products must not forget.
+\end{worked}
+
+% =====================================================================
+\section{From It\^o to Black--Scholes}
+% =====================================================================
+
+This is the derivation interviewers ask for by name. Let $V(S,t)$ be the value of a
+derivative on $S$, with $\dd S = \mu S\,\dd t + \sigma S\,\dd W$.
+
+\textbf{Step 1 --- apply It\^o.}
+\[
+  \dd V = \left(V_t + \mu S V_S + \tfrac12 \sigma^2 S^2 V_{SS}\right)\dd t + \sigma S V_S\,\dd W .
+\]
+
+\textbf{Step 2 --- hedge the randomness.} Form $\Pi = V - \Delta S$ with $\Delta = V_S$:
+\[
+  \dd\Pi = \dd V - V_S\,\dd S = \left(V_t + \tfrac12\sigma^2 S^2 V_{SS}\right)\dd t .
+\]
+The $\dd W$ terms cancel exactly, and so does $\mu$. The portfolio is riskless over the
+instant.
+
+\textbf{Step 3 --- no arbitrage.} A riskless portfolio must earn the riskless rate,
+$\dd\Pi = r\Pi\,\dd t$. Substituting and rearranging:
+\[
+  \boxed{\;V_t + \tfrac12\sigma^2 S^2 V_{SS} + rSV_S - rV = 0\;}
+\]
+
+\begin{keypoints}[The point of the derivation]
+The expected return $\mu$ vanishes in step 2. Two traders who disagree completely about
+whether a stock will rise must still agree on the option price, provided they agree on
+$\sigma$. This is why the market quotes options in volatility units and why implied
+volatility, not implied drift, is the traded quantity.
+\end{keypoints}
+
+\begin{pitfall}[The hidden assumption]
+Step 2 treats $\Delta$ as constant over $[t, t+\dd t]$ while simultaneously using it as
+a function of $S$. That is legitimate only in continuous time with continuous paths and
+no transaction costs. In practice you rehedge discretely, the cancellation is imperfect,
+and the residual is gamma P\&L. Flagging this unprompted is a strong signal.
+\end{pitfall}
+
+% =====================================================================
+\section{Interview Problems}
+% =====================================================================
+
+\begin{problem}[Warm-up]
+Find $\dd(W_t^2)$ and $\dd(W_t^3)$.
+\end{problem}
+\begin{solution}
+With $f(x)=x^2$: $f'=2x$, $f''=2$, so $\dd(W^2) = 2W\,\dd W + \dd t$. Integrating
+confirms $W_t^2 - t$ is a martingale. With $f(x)=x^3$: $\dd(W^3) = 3W^2\dd W + 3W\,\dd t$,
+so $W_t^3 - 3\int_0^t W_s\,\dd s$ is a martingale.
+\end{solution}
+
+\begin{problem}[The stochastic exponential]
+Show that $M_t = \exp(\sigma W_t - \tfrac12\sigma^2 t)$ is a martingale by It\^o.
+\end{problem}
+\begin{solution}
+Write $M = f(W,t)$ with $f = e^{\sigma x - \sigma^2 t/2}$. Then $f_t = -\tfrac12\sigma^2 f$,
+$f_x = \sigma f$, $f_{xx} = \sigma^2 f$. The drift is
+$-\tfrac12\sigma^2 f + \tfrac12\sigma^2 f = 0$, so $\dd M = \sigma M\,\dd W$: driftless,
+hence a martingale. The $-\tfrac12\sigma^2 t$ in the exponent exists precisely to cancel
+the It\^o correction.
+\end{solution}
+
+\begin{problem}[Ornstein--Uhlenbeck]
+Solve $\dd X_t = -\theta X_t\,\dd t + \sigma\,\dd W_t$ and give $\E[X_t]$, $\Var(X_t)$.
+\end{problem}
+\begin{solution}
+Apply It\^o to $Y_t = e^{\theta t} X_t$: since $Y$ has no second-order term in $X$,
+$\dd Y = \theta e^{\theta t}X\,\dd t + e^{\theta t}\dd X = \sigma e^{\theta t}\dd W$.
+Hence
+$X_t = X_0 e^{-\theta t} + \sigma\!\int_0^t e^{-\theta(t-s)}\dd W_s$, giving
+$\E[X_t] = X_0e^{-\theta t}$ and, by It\^o isometry,
+$\Var(X_t) = \frac{\sigma^2}{2\theta}(1-e^{-2\theta t}) \to \sigma^2/(2\theta)$.
+This is the workhorse model for spreads, basis and any mean-reverting quantity.
+\end{solution}
+
+\begin{problem}[Conceptual]
+An interviewer says: ``My model has $\dd S = \sigma S\,\dd W$ with zero drift, so the
+stock is a martingale and $\E[S_T]=S_0$. Does the stock also have zero expected return
+in log terms?''
+\end{problem}
+\begin{solution}
+No, and the tension is the point. $S$ is a martingale so $\E[S_T]=S_0$, but
+$\E[\log S_T] = \log S_0 - \tfrac12\sigma^2 T < \log S_0$. The typical path declines
+while the mean stays flat, because the mean is carried by an increasingly thin right
+tail. This is Jensen's inequality made concrete, and it is the cleanest way to explain
+volatility drag to a non-technical interviewer.
+\end{solution}
+
+\begin{keypoints}[Ten-second summary]
+It\^o's lemma is Taylor to second order, with $(\dd W)^2$ replaced by $\dd t$. The
+correction $\tfrac12 b^2 f_{xx}$ enters the drift only. Applied to $\log S$ it produces
+the $-\sigma^2/2$ that underlies volatility drag; applied to a derivative and combined
+with delta hedging it produces the Black--Scholes PDE, in which the stock's expected
+return has disappeared.
+\end{keypoints}
+
+\end{document}

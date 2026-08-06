@@ -1,0 +1,210 @@
+%% time-series-basics.tex
+%% Part of the Interview Prep archive. Styling lives in shared/quantprep.sty.
+\documentclass[11pt]{article}
+\usepackage{../shared/quantprep}
+
+\doctitle{Time Series}{Stationarity, ARMA, GARCH and cointegration}
+
+\begin{document}
+\makeheader
+
+\begin{keypoints}[How to use this guide]
+Time series questions in trading interviews are rarely about estimation mechanics. They
+are about stationarity --- whether the thing you are modelling has a stable mean at all
+--- and about volatility clustering. If you can explain why you difference prices but not
+spreads, and why GARCH exists, you have covered most of what gets asked.
+\end{keypoints}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{Stationarity}
+% =====================================================================
+
+A series is (weakly) stationary if its mean, variance and autocovariance structure do not
+depend on time. Almost every standard result assumes it, and almost no price series has it.
+
+\begin{keypoints}[Prices versus returns]
+Asset \emph{prices} are non-stationary: they wander, have no fixed mean, and have variance
+growing with horizon. Asset \emph{returns} are much closer to stationary. This is why
+essentially all quantitative work is done in returns or log-differences. Spreads, ratios
+and yields sit in between --- they often mean-revert, and testing whether they do is the
+whole basis of relative-value trading.
+\end{keypoints}
+
+A random walk $y_t = y_{t-1} + \varepsilon_t$ is the canonical non-stationary process:
+$\Var(y_t) = t\sigma^2$ grows without bound, and shocks are permanent. Contrast the
+stationary AR(1) $y_t = \phi y_{t-1} + \varepsilon_t$ with $|\phi|<1$, where
+$\Var(y_t) = \sigma^2/(1-\phi^2)$ is finite and shocks decay geometrically.
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\begin{axis}[qpaxis, xlabel={$t$}, ylabel={$y_t$}, height=4.4cm,
+             legend pos=north west, legend cell align=left]
+\addplot[qpplot] coordinates {(0,0) (5,1.1) (10,0.4) (15,2.2) (20,1.6) (25,3.4) (30,2.9)
+ (35,4.6) (40,3.8) (45,5.7) (50,5.1) (55,6.9) (60,6.2) (65,7.8) (70,7.1) (75,8.6)
+ (80,8.0) (85,9.4) (90,8.7) (95,10.2) (100,9.6)};
+\addplot[qpplotb] coordinates {(0,0) (5,0.8) (10,-0.5) (15,0.9) (20,-0.7) (25,0.6)
+ (30,-0.9) (35,0.4) (40,-0.6) (45,0.8) (50,-0.4) (55,0.7) (60,-0.8) (65,0.5)
+ (70,-0.6) (75,0.9) (80,-0.5) (85,0.6) (90,-0.7) (95,0.4) (100,-0.5)};
+\legend{random walk (non-stationary), AR(1) $\phi=0.4$ (stationary)}
+\end{axis}
+\end{tikzpicture}
+\caption{The visual signature: a random walk drifts away and never returns; a stationary
+series is tethered to its mean.}
+\end{figure}
+
+\begin{keypoints}[Tests, and which way the null points]
+\begin{itemize}
+  \item \textbf{Augmented Dickey--Fuller}: $H_0$ is a \emph{unit root}, i.e.\
+        non-stationarity. Rejecting means stationary.
+  \item \textbf{KPSS}: $H_0$ is \emph{stationarity} --- the reverse. Rejecting means
+        non-stationary.
+\end{itemize}
+Running both is standard practice, precisely because they point in opposite directions and
+agreement is reassuring. Getting the direction of the ADF null backwards is a very common
+slip and an easy way to lose credibility.
+\end{keypoints}
+
+% =====================================================================
+\section{ARMA Models}
+% =====================================================================
+
+\[
+  \underbrace{y_t = \sum_{i=1}^{p}\phi_i y_{t-i}}_{\text{AR}(p)}
+  + \underbrace{\varepsilon_t + \sum_{j=1}^{q}\theta_j \varepsilon_{t-j}}_{\text{MA}(q)}
+\]
+
+\begin{itemize}
+  \item \textbf{AR} carries persistence: today depends on the recent past. Stationary when
+        the roots of the characteristic polynomial lie outside the unit circle; for AR(1)
+        this is simply $|\phi|<1$.
+  \item \textbf{MA} carries shock memory: today depends on recent innovations. Always
+        stationary.
+  \item \textbf{ARIMA}$(p,d,q)$ applies ARMA to a series differenced $d$ times --- the
+        standard route for a price series with a unit root.
+  \item Identification: the ACF cuts off after $q$ for an MA($q$); the PACF cuts off after
+        $p$ for an AR($p$). In practice, use AIC/BIC over a grid rather than eyeballing.
+\end{itemize}
+
+\begin{pitfall}[ARMA on returns rarely earns its keep]
+Fitting ARMA to equity returns almost always produces coefficients that are statistically
+marginal and economically worthless after costs --- markets are close enough to efficient
+that linear autocorrelation in returns is tiny. Where ARMA-type models genuinely pay is in
+\emph{volatility}, in \emph{spreads}, and in order-flow data, all of which are strongly
+autocorrelated. Saying this shows you know where the tool applies.
+\end{pitfall}
+
+% =====================================================================
+\section{Volatility Clustering: ARCH and GARCH}
+% =====================================================================
+
+Returns are close to unpredictable in level but strongly predictable in magnitude: large
+moves follow large moves. GARCH(1,1) captures this with
+\[
+  \sigma_t^2 = \omega + \alpha\,\varepsilon_{t-1}^2 + \beta\,\sigma_{t-1}^2 .
+\]
+
+\begin{keypoints}[Reading the parameters]
+\begin{itemize}
+  \item $\alpha$ is the reaction to yesterday's shock; $\beta$ is the persistence of the
+        variance level.
+  \item $\alpha + \beta$ close to 1 --- typically 0.95 to 0.99 on daily equity data ---
+        means volatility is highly persistent and mean-reverts slowly.
+  \item Long-run variance is $\omega/(1-\alpha-\beta)$, and the half-life of a variance
+        shock is $\ln 2 / |\ln(\alpha+\beta)|$. At $\alpha+\beta = 0.97$ that is about
+        23 days.
+  \item If $\alpha+\beta \ge 1$ the process is integrated (IGARCH): shocks never die and
+        there is no long-run variance to revert to.
+\end{itemize}
+\end{keypoints}
+
+\begin{trading}
+GARCH tells you the market's vol \emph{is} predictable, which is why implied vol has a
+term structure and why vol forecasting is a real business. The natural extension for
+equities is asymmetric GARCH (GJR, EGARCH), which lets negative returns raise volatility
+more than positive ones of the same size --- the leverage effect, and the same economics
+that produces the equity skew.
+\end{trading}
+
+% =====================================================================
+\section{Cointegration}
+% =====================================================================
+
+Two non-stationary series are cointegrated if some linear combination of them is
+stationary. This is the formal basis of pairs and relative-value trading.
+
+\begin{keypoints}[Correlation versus cointegration]
+Correlation is about co-movement of \emph{returns} over short horizons. Cointegration is
+about a stable long-run relationship between \emph{levels}. They are independent
+properties: two series can be highly correlated day to day while drifting apart forever
+(no cointegration, so no convergence trade), and two series can be weakly correlated in
+daily returns while reliably reverting to a common level. A pairs trade needs
+cointegration; a hedge needs correlation. Confusing them builds portfolios that look
+diversified and are not.
+\end{keypoints}
+
+The Engle--Granger procedure: regress $y_t$ on $x_t$, then test the residual for a unit
+root. If the residual is stationary, the pair is cointegrated and the residual is your
+tradable spread. Johansen's test generalises this to more than two series and is the
+correct tool for a basket.
+
+\begin{worked}[From cointegration to a trade]
+Suppose the residual spread $u_t$ is fitted as an OU process with mean 0, standard
+deviation 1.2 and half-life 12 days. A simple rule enters at $|u_t| > 2$ standard
+deviations and exits at 0. The half-life sets the expected holding period --- roughly
+12 to 25 days --- which in turn determines whether financing and borrow costs leave
+anything behind. The statistical relationship is necessary but not sufficient; the
+half-life is what makes it a business.
+\end{worked}
+
+% =====================================================================
+\section{Interview Problems}
+% =====================================================================
+
+\begin{problem}[Spurious regression]
+You regress the level of stock A on the level of stock B and get $R^2 = 0.94$ with a
+$t$-statistic of 40. Is this a strong relationship?
+\end{problem}
+\begin{solution}
+Almost certainly not. Two independent random walks regressed on each other produce high
+$R^2$ and enormous $t$-statistics as a matter of course --- the standard errors are wrong
+because the residuals are non-stationary, so conventional inference is invalid. The
+diagnostic is the residual: test it for a unit root. If it is non-stationary, the
+regression is spurious. A Durbin--Watson statistic near zero alongside a high $R^2$ is the
+classic warning sign.
+\end{solution}
+
+\begin{problem}[Forecasting volatility]
+GARCH(1,1) with $\omega = 0.000002$, $\alpha = 0.08$, $\beta = 0.90$. Today's variance is
+$0.0004$ (2\% daily vol) and today's return was $-4\%$. Forecast tomorrow.
+\end{problem}
+\begin{solution}
+$\sigma^2_{t+1} = 0.000002 + 0.08(0.04)^2 + 0.90(0.0004) = 0.000002 + 0.000128 + 0.00036
+= 0.00049$, so $\sigma_{t+1} = 2.21\%$. Long-run variance is
+$0.000002/(1-0.98) = 0.0001$, i.e.\ 1\% daily --- so the model expects volatility to decay
+back towards 1\% with a half-life of $\ln2/|\ln 0.98| \approx 34$ days.
+\end{solution}
+
+\begin{problem}[Design question]
+You want to trade the spread between two related bonds. What sequence of checks do you run?
+\end{problem}
+\begin{solution}
+Test each leg for a unit root (expect non-stationary). Estimate the cointegrating vector
+and test the residual for stationarity. Fit an OU process to the residual and extract the
+half-life --- if it exceeds your acceptable holding period, stop. Check stability by
+re-estimating on rolling windows, since a cointegrating relationship that shifts is worse
+than none. Finally, compare the spread's standard deviation to the round-trip transaction
+cost and financing; many statistically valid pairs are not economically tradable.
+\end{solution}
+
+\begin{keypoints}[Ten-second summary]
+Prices are non-stationary, returns roughly are. ADF has non-stationarity as its null;
+KPSS has the reverse. ARMA rarely pays on returns but works on volatility, spreads and
+order flow. GARCH captures volatility clustering with persistence $\alpha+\beta$ near one.
+Cointegration --- not correlation --- is what makes a convergence trade, and the half-life
+is what makes it profitable.
+\end{keypoints}
+
+\end{document}

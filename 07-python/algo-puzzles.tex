@@ -1,0 +1,218 @@
+%% algo-puzzles.tex
+%% Part of the Interview Prep archive. Styling lives in shared/quantprep.sty.
+%% Code verified by 07-python/verify_snippets.py.
+\documentclass[11pt]{article}
+\usepackage{../shared/quantprep}
+
+\doctitle{Algorithmic Patterns}{The handful of shapes that cover most timed assessments}
+
+\begin{document}
+\makeheader
+
+\begin{keypoints}[How to use this guide]
+Timed assessments do not test breadth --- they test whether you recognise which of about
+eight patterns applies, and implement it without bugs under pressure. Learn to classify
+the problem in the first thirty seconds. This guide is organised by pattern rather than
+by topic, because that is how recognition works.
+\end{keypoints}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{Pattern Recognition Table}
+% =====================================================================
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}X l l@{}}
+\toprule
+\textbf{Signal in the problem statement} & \textbf{Pattern} & \textbf{Complexity} \\
+\midrule
+``contiguous subarray'', ``window of size $k$'' & Sliding window & $O(n)$ \\
+``sorted array'', ``pair summing to'' & Two pointers & $O(n)$ \\
+``has this been seen'', ``count occurrences'' & Hash map & $O(n)$ \\
+``minimum/maximum in every window'' & Monotonic deque & $O(n)$ \\
+``$k$ largest / smallest / running median'' & Heap & $O(n\log k)$ \\
+``find a value satisfying a monotone predicate'' & Binary search on answer & $O(n\log R)$ \\
+``count inversions'', ``how many smaller to the right'' & Merge sort / BIT & $O(n\log n)$ \\
+``optimal over choices with overlapping subproblems'' & Dynamic programming & varies \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% =====================================================================
+\section{Sliding Window}
+% =====================================================================
+
+Fixed window: maintain a running aggregate, add the entering element and remove the
+leaving one. Never recompute the whole window.
+
+\begin{lstlisting}
+def max_subarray_sum_k(a, k):
+    s = sum(a[:k])
+    best = s
+    for i in range(k, len(a)):
+        s += a[i] - a[i - k]
+        best = max(best, s)
+    return best
+
+# max_subarray_sum_k([1, -2, 3, 4, -1, 2], 3) -> 6
+\end{lstlisting}
+
+\subsection{Monotonic deque: rolling maximum}
+
+The rolling \emph{sum} is easy because addition has an inverse. The rolling \emph{maximum}
+does not, so you need a deque holding indices whose values are decreasing.
+
+\begin{lstlisting}
+from collections import deque
+
+def rolling_max(a, k):
+    out, dq = [], deque()
+    for i, x in enumerate(a):
+        while dq and a[dq[-1]] <= x:   # pop dominated candidates
+            dq.pop()
+        dq.append(i)
+        if dq[0] == i - k:             # drop index leaving the window
+            dq.popleft()
+        if i >= k - 1:
+            out.append(a[dq[0]])
+    return out
+
+# rolling_max([1,3,-1,-3,5,3,6,7], 3) -> [3,3,5,5,6,7]
+\end{lstlisting}
+
+\begin{keypoints}[Why it is $O(n)$ despite the inner loop]
+Each index is pushed exactly once and popped at most once, so total work across the whole
+run is $O(n)$ --- amortised analysis. Interviewers ask about this specifically, and
+answering ``the while loop makes it $O(nk)$'' is the trap. Say ``amortised $O(n)$, each
+element enters and leaves the deque once''.
+\end{keypoints}
+
+% =====================================================================
+\section{Hash Maps and Two Pointers}
+% =====================================================================
+
+\begin{lstlisting}
+def two_sum(nums, target):
+    seen = {}
+    for i, x in enumerate(nums):
+        if target - x in seen:
+            return seen[target - x], i
+        seen[x] = i
+    return None
+\end{lstlisting}
+
+One pass, $O(n)$. If the array is already sorted, two pointers from both ends solve it in
+$O(1)$ extra space --- worth mentioning as the follow-up.
+
+\begin{pitfall}[Store the complement check before the insert]
+Inserting \texttt{x} into \texttt{seen} before checking allows an element to pair with
+itself when \texttt{target == 2*x}. The order of the two lines above is deliberate.
+\end{pitfall}
+
+% =====================================================================
+\section{Binary Search on the Answer}
+% =====================================================================
+
+Whenever the answer is a number and ``is $m$ feasible?'' is monotone in $m$, binary
+search the answer space rather than the array.
+
+\begin{lstlisting}
+def isqrt_float(x, tol=1e-10):
+    lo, hi = 0.0, max(1.0, x)
+    while hi - lo > tol:
+        mid = (lo + hi) / 2
+        if mid * mid < x:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2
+\end{lstlisting}
+
+\begin{keypoints}[The same shape solves harder problems]
+``Minimum capacity to ship packages in $D$ days'', ``smallest divisor with sum below a
+threshold'', ``implied volatility from an option price'' --- all identical. The trading
+version is worth naming: computing implied vol is a binary search (or Newton step) on the
+monotone map from $\sigma$ to price. Making that connection in an interview lands well.
+\end{keypoints}
+
+% =====================================================================
+\section{Heaps}
+% =====================================================================
+
+\begin{lstlisting}
+import heapq
+from collections import Counter
+
+def top_k_symbols(symbols, k):
+    return [s for s, _ in Counter(symbols).most_common(k)]
+
+# top_k_symbols(["A","B","A","C","A","B"], 2) -> ["A", "B"]
+\end{lstlisting}
+
+For a \emph{streaming} median, maintain two heaps: a max-heap of the lower half and a
+min-heap of the upper half, rebalancing so their sizes differ by at most one. The median
+is then the top of the larger heap, or the average of the two tops. This is a standard
+market-data question --- streaming statistics over a tick feed.
+
+% =====================================================================
+\section{Dynamic Programming}
+% =====================================================================
+
+Two questions identify a DP: is there an optimal substructure, and do subproblems repeat?
+If yes, define the state precisely before writing any code --- most DP bugs are state
+definition errors, not implementation errors.
+
+\begin{itemize}
+  \item \textbf{Best time to buy and sell stock} --- track the running minimum; the
+        one-transaction version is $O(n)$ and barely a DP. With $k$ transactions it
+        becomes a genuine two-dimensional DP.
+  \item \textbf{Longest increasing subsequence} --- $O(n^2)$ naive, $O(n\log n)$ with
+        patience sorting and \texttt{bisect}.
+  \item \textbf{Coin change} --- unbounded knapsack; the loop order determines whether
+        you count combinations or permutations, which is the classic bug.
+  \item \textbf{Edit distance} --- the template for two-sequence DP.
+\end{itemize}
+
+\begin{keypoints}[Write the recurrence in words first]
+``\texttt{dp[i]} is the maximum profit achievable using the first $i$ prices while holding
+no position'' is a state definition. ``\texttt{dp[i]} is the best answer so far'' is not,
+and it is where the confusion begins. Say the definition aloud before coding it.
+\end{keypoints}
+
+% =====================================================================
+\section{Complexity Reference}
+% =====================================================================
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}l l l X@{}}
+\toprule
+\textbf{Structure} & \textbf{Access} & \textbf{Insert} & \textbf{Notes} \\
+\midrule
+list & $O(1)$ index & $O(1)$ append & \texttt{insert(0,x)} is $O(n)$ --- use a deque \\
+dict / set & $O(1)$ avg & $O(1)$ avg & Worst case $O(n)$; requires hashable keys \\
+deque & $O(1)$ ends & $O(1)$ ends & $O(n)$ in the middle \\
+heap & $O(1)$ peek & $O(\log n)$ & Min-heap only in Python \\
+sorted list + bisect & $O(\log n)$ find & $O(n)$ insert & The insert is the bottleneck \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{trading}
+Assessments at market makers frequently disguise these patterns as market problems: the
+order book is a heap question, the rolling VWAP is a sliding window, the tick-by-tick
+median is a two-heap question, and implied volatility is a binary search. Recognising the
+pattern under the finance vocabulary is exactly the skill being measured.
+\end{trading}
+
+\begin{keypoints}[Ten-second summary]
+Classify before coding: contiguous means window, sorted means two pointers, seen-before
+means hash map, running extremum means monotonic deque, top-$k$ means heap, monotone
+feasibility means binary search on the answer. State the complexity unprompted, and know
+that the monotonic deque is amortised $O(n)$ despite its inner loop.
+\end{keypoints}
+
+\end{document}

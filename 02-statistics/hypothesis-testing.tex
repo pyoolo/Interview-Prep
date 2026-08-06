@@ -1,0 +1,227 @@
+%% hypothesis-testing.tex
+%% Part of the Interview Prep archive. Styling lives in shared/quantprep.sty.
+\documentclass[11pt]{article}
+\usepackage{../shared/quantprep}
+
+\doctitle{Hypothesis Testing}{$p$-values, power, and why most backtests are wrong}
+
+\begin{document}
+\makeheader
+
+\begin{keypoints}[How to use this guide]
+The mechanics of a $t$-test are assumed knowledge. What interviewers actually probe is
+interpretation: what a $p$-value is and is not, why a strategy needs decades of data to
+prove a Sharpe ratio, and what happens to significance when you test a thousand signals.
+Get the multiple-testing section right and you will sound like someone who has run a
+real research process.
+\end{keypoints}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{The Framework}
+% =====================================================================
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}l X X@{}}
+\toprule
+& \textbf{$H_0$ true} & \textbf{$H_0$ false} \\
+\midrule
+\textbf{Reject $H_0$} &
+  Type I error, probability $\alpha$ &
+  Correct: power $= 1-\beta$ \\[3pt]
+\textbf{Fail to reject} &
+  Correct &
+  Type II error, probability $\beta$ \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{keypoints}[The definition to get exactly right]
+A $p$-value is $\Prob(\text{data at least this extreme} \mid H_0 \text{ true})$.
+It is \textbf{not} the probability that $H_0$ is true, and it is \textbf{not} the
+probability that your result is a fluke. Inverting the conditioning requires a prior
+--- that is Bayes, not frequentist testing. Being crisp about this single point is worth
+more than any amount of formula recall.
+\end{keypoints}
+
+\begin{worked}[Why the inversion matters --- a numerical example]
+Suppose you test 1{,}000 candidate signals, of which 100 are genuinely predictive. With
+$\alpha = 0.05$ and power $0.8$: you find $0.8\times100 = 80$ true positives and
+$0.05\times900 = 45$ false positives. Of the 125 "significant" results, 36\% are noise.
+Now suppose only 10 signals are genuine: you find 8 true and $0.05\times990 \approx 50$
+false --- 86\% of your discoveries are noise. The $p$-value never changed. What changed
+was the prior, and it dominates the conclusion.
+\end{worked}
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\begin{axis}[qpaxis, xlabel={test statistic}, ylabel={density}, height=4.6cm,
+             domain=-4:7, samples=140, legend pos=north east, legend cell align=left,
+             ytick=\empty]
+\addplot[qpplot]{normpdf(x)};
+\addplot[qpplotb]{normpdf(x-2.8)};
+\addplot[dashed, qpred, thin] coordinates {(1.645,0) (1.645,0.42)};
+\node[font=\footnotesize, qpred, anchor=south] at (axis cs:1.645,0.42) {critical value};
+\legend{$H_0$, $H_1$}
+\end{axis}
+\end{tikzpicture}
+\caption{Power is the mass of the alternative distribution beyond the critical value.
+Moving the threshold left buys power at the cost of more false positives --- the two
+errors trade off and cannot both be reduced without more data.}
+\end{figure}
+
+% =====================================================================
+\section{The Tests You Should Know}
+% =====================================================================
+
+\begin{itemize}
+  \item \textbf{One-sample $t$-test}: $t = \frac{\bar x - \mu_0}{s/\sqrt{n}}$, with
+        $n-1$ degrees of freedom. The workhorse for ``is this mean return different from
+        zero?''
+  \item \textbf{Two-sample $t$-test}: pooled or Welch. Use Welch by default --- it does
+        not assume equal variances and costs almost nothing when they are equal.
+  \item \textbf{$F$-test}: joint significance of several coefficients. The right tool when
+        you want to know whether a \emph{group} of factors matters.
+  \item \textbf{Chi-square}: goodness of fit, independence in contingency tables.
+  \item \textbf{Kolmogorov--Smirnov}: whether a sample comes from a given distribution.
+        Sensitive in the middle, weak in the tails --- a real limitation for financial
+        data, where the tails are the interesting part.
+  \item \textbf{Jarque--Bera}: normality via skewness and kurtosis. Almost always rejects
+        on financial return series, which is itself the useful finding.
+\end{itemize}
+
+% =====================================================================
+\section{Power and Sample Size in Finance}
+% =====================================================================
+
+This is the section that matters for trading, and it is badly underappreciated.
+
+The $t$-statistic of a strategy's mean return over $T$ years is approximately
+\[
+  t \;\approx\; \text{Sharpe} \times \sqrt{T}.
+\]
+To reach $t = 2$, you need $T \approx (2/\text{Sharpe})^2$ years \emph{of data}.
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}l l X@{}}
+\toprule
+\textbf{Sharpe ratio} & \textbf{Years for $t=2$} & \textbf{Comment} \\
+\midrule
+0.3 & 44 & Typical long-only equity premium; effectively unprovable in a career \\
+0.5 & 16 & Good discretionary macro; still a very long wait \\
+1.0 & 4  & Strong systematic strategy \\
+2.0 & 1  & Elite; be suspicious of the backtest \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{keypoints}[The uncomfortable implication]
+Almost no investment track record is long enough to distinguish skill from luck at
+conventional significance levels. A manager with five years and a Sharpe of 0.6 has
+$t \approx 1.34$ --- not significant. This is not a reason to dismiss them; it is a
+reason to weight priors, process and out-of-sample behaviour rather than the $t$-stat
+alone. Saying this out loud demonstrates statistical maturity.
+\end{keypoints}
+
+% =====================================================================
+\section{Multiple Testing}
+% =====================================================================
+
+Test $m$ independent hypotheses at $\alpha = 0.05$ with all nulls true; the probability
+of at least one false rejection is $1-(1-\alpha)^m$, which reaches 99.4\% at $m=100$.
+
+\begin{itemize}
+  \item \textbf{Bonferroni}: test each at $\alpha/m$. Controls the family-wise error rate;
+        very conservative, and destroys power when $m$ is large.
+  \item \textbf{Benjamini--Hochberg}: controls the false discovery rate --- the expected
+        \emph{proportion} of discoveries that are false. Far more useful for research
+        pipelines that generate hundreds of candidates.
+  \item \textbf{Deflated Sharpe ratio}: adjusts an observed Sharpe for the number of
+        trials, the sample length, and the skewness and kurtosis of returns.
+\end{itemize}
+
+\begin{pitfall}[The backtest overfitting trap]
+If you try 200 variations of a strategy and report the best, its in-sample Sharpe is a
+maximum of 200 draws, not an estimate of the truth. The expected maximum of $m$ standard
+normals grows like $\sqrt{2\ln m}$, so with 200 trials you should expect a best $t$-stat
+around 3.3 \emph{from pure noise}. Reporting that as a discovery is the single most
+common failure in quantitative research, and the reason serious shops track how many
+configurations were tested.
+\end{pitfall}
+
+\begin{trading}
+The practical defences: hold out data you genuinely never look at, pre-register the
+hypothesis before running the test, prefer economically motivated signals over
+data-mined ones, and count your trials honestly. When an interviewer asks how you would
+validate a signal, this list is the answer --- not ``I would check the $p$-value''.
+\end{trading}
+
+% =====================================================================
+\section{Interview Problems}
+% =====================================================================
+
+\begin{problem}[Interpretation]
+A strategy shows a $p$-value of 0.03. Your colleague says there is a 97\% chance the
+strategy works. Correct them.
+\end{problem}
+\begin{solution}
+The 3\% is $\Prob(\text{data} \mid \text{no edge})$, not $\Prob(\text{edge} \mid \text{data})$.
+To get the latter you need a prior on how often strategies of this type work. If one in
+twenty candidate strategies is genuine, then by Bayes the posterior probability of a real
+edge given significance at 5\% with 80\% power is roughly
+$\frac{0.05\times0.8}{0.05\times0.8+0.95\times0.05} \approx 46\%$ --- a coin flip, not 97\%.
+\end{solution}
+
+\begin{problem}[One-tailed or two?]
+You believe a signal predicts positive returns. Should you use a one-tailed test?
+\end{problem}
+\begin{solution}
+Only if you committed to the direction \emph{before} seeing the data. A one-tailed test at
+5\% has the same critical value as a two-tailed test at 10\%, so choosing the tail after
+looking at the sign is a doubling of your effective false-positive rate dressed up as
+rigour. In practice, use two-tailed unless there is a genuine pre-specified directional
+hypothesis --- and in trading research there rarely is, since a signal that works in
+reverse is equally tradable.
+\end{solution}
+
+\begin{problem}[Sample size]
+How many observations do you need to distinguish a coin with $p=0.55$ from a fair one at
+95\% confidence with 80\% power?
+\end{problem}
+\begin{solution}
+For a proportion test, $n \approx \frac{(z_{\alpha/2}+z_\beta)^2 p(1-p)}{(p-p_0)^2}$.
+With $z_{\alpha/2}=1.96$, $z_\beta=0.84$, effect size $0.05$ and $p(1-p)\approx0.25$:
+\[
+  n \approx \frac{(2.8)^2 \times 0.25}{0.0025} \approx 784 .
+\]
+So roughly 800 flips to detect a 5-point edge reliably. The useful intuition: required
+sample scales with the \emph{inverse square} of the effect size, so halving the edge
+quadruples the data you need.
+\end{solution}
+
+\begin{problem}[Conceptual]
+Why does a large sample make almost everything statistically significant, and what should
+you report instead?
+\end{problem}
+\begin{solution}
+The standard error shrinks like $1/\sqrt{n}$, so with enough data any deviation from the
+null --- however economically trivial --- becomes significant. A mean daily return of
+0.0001\% is significant in a billion-row dataset and worthless after costs. Report the
+\emph{effect size} and a confidence interval, and evaluate it against transaction costs
+and capacity. Statistical significance and economic significance are different questions,
+and only the second pays.
+\end{solution}
+
+\begin{keypoints}[Ten-second summary]
+A $p$-value is $\Prob(\text{data}\mid H_0)$, never the reverse. A strategy's $t$-stat is
+roughly Sharpe $\times\sqrt{T}$, so proving a Sharpe of 0.5 takes sixteen years. Testing
+many hypotheses guarantees false positives; the expected best $t$-stat from $m$ pure-noise
+trials grows like $\sqrt{2\ln m}$. Control the false discovery rate, count your trials,
+and report effect sizes rather than stars.
+\end{keypoints}
+
+\end{document}

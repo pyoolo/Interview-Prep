@@ -1,0 +1,240 @@
+%% sde-basics.tex
+%% Part of the Interview Prep archive. Styling lives in shared/quantprep.sty.
+\documentclass[11pt]{article}
+\usepackage{../shared/quantprep}
+
+\doctitle{Stochastic Differential Equations}{Models, solutions, and the change of measure}
+
+\begin{document}
+\makeheader
+
+\begin{keypoints}[How to use this guide]
+This guide covers the SDEs that appear in interviews, the two or three techniques that
+solve them, and the conceptual machinery --- risk-neutral measure, Girsanov,
+Feynman--Kac --- that ties pricing together. The technical content matters less than
+being able to explain \emph{why} we change measure and what the resulting probabilities
+do and do not mean.
+\end{keypoints}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{The Standard Model Zoo}
+% =====================================================================
+
+An It\^o SDE has the form $\dd X_t = a(X_t,t)\,\dd t + b(X_t,t)\,\dd W_t$: a drift
+telling you where the process is pulled, and a diffusion telling you how hard it is
+shaken. The models below cover the overwhelming majority of what gets asked.
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}l l X@{}}
+\toprule
+\textbf{Model} & \textbf{SDE} & \textbf{Where it is used} \\
+\midrule
+Arithmetic BM & $\dd X = \mu\,\dd t + \sigma\,\dd W$ &
+  Spreads, basis, P\&L. Can go negative --- which is a feature for a spread. \\[3pt]
+Geometric BM & $\dd S = \mu S\,\dd t + \sigma S\,\dd W$ &
+  Equities, FX. Positive, lognormal, constant proportional vol. \\[3pt]
+Ornstein--Uhlenbeck & $\dd X = \theta(\bar{x}-X)\dd t + \sigma\,\dd W$ &
+  Mean-reverting spreads, pairs trading, short rates (Vasicek). \\[3pt]
+Cox--Ingersoll--Ross & $\dd r = \theta(\bar r - r)\dd t + \sigma\sqrt{r}\,\dd W$ &
+  Short rates, variance processes. Stays non-negative if $2\theta\bar r \ge \sigma^2$. \\[3pt]
+Heston variance & $\dd v = \kappa(\bar v - v)\dd t + \xi\sqrt{v}\,\dd W^{v}$ &
+  Stochastic volatility; $\dd W^{v}$ correlated with the spot driver. \\[3pt]
+Jump diffusion & $\dd S/S = \mu\,\dd t + \sigma\,\dd W + (J-1)\dd N$ &
+  Credit-sensitive names, gap risk, event-driven pricing. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{keypoints}[How to choose a model out loud]
+Three questions settle it. \emph{Can the quantity go negative?} If yes, arithmetic or
+OU; if no, geometric or CIR. \emph{Does it mean-revert?} Spreads and rates do; equity
+prices essentially do not. \emph{Is the volatility itself random?} If the smile matters,
+you need Heston or local volatility. Answering in this order shows model judgement
+rather than model memorisation.
+\end{keypoints}
+
+% =====================================================================
+\section{Solution Techniques}
+% =====================================================================
+
+\subsection{Integrating factor}
+Works whenever the drift is linear in $X$. For OU, multiply by $e^{\theta t}$ so that
+the drift term telescopes:
+\[
+  \dd\!\left(e^{\theta t}X_t\right) = \theta e^{\theta t}\bar x\,\dd t + \sigma e^{\theta t}\dd W_t
+  \;\Longrightarrow\;
+  X_t = \bar x + (X_0-\bar x)e^{-\theta t} + \sigma\!\int_0^t e^{-\theta(t-s)}\dd W_s .
+\]
+Note there is no It\^o correction here: $e^{\theta t}x$ is linear in $x$, so
+$f_{xx}=0$.
+
+\subsection{Log transform}
+Works when the diffusion is proportional to the level. Apply It\^o to $\log X$; this is
+the GBM derivation, and it converts a multiplicative SDE into an additive one.
+
+\subsection{Guess the martingale}
+Many questions reduce to: find $f$ such that $f(X_t,t)$ is driftless. Set the It\^o
+drift to zero and solve the resulting ODE or PDE. This is the technique behind the
+stochastic exponential and behind most ``show that $\dots$ is a martingale'' problems.
+
+\begin{keypoints}[It\^o isometry --- the variance shortcut]
+\[
+  \E\!\left[\left(\int_0^t h_s\,\dd W_s\right)^{\!2}\right] = \E\!\left[\int_0^t h_s^2\,\dd s\right].
+\]
+Every It\^o integral of a deterministic integrand is Gaussian with mean zero and this
+variance. That single line answers most distributional questions about SDE solutions
+without solving anything.
+\end{keypoints}
+
+\begin{worked}[Half-life of mean reversion]
+For OU, the deviation from the mean decays as $e^{-\theta t}$, so the half-life is
+$t_{1/2} = \ln 2/\theta$. If a fitted spread model gives $\theta = 12$ per year, the
+half-life is about $0.058$ years, roughly two weeks. This is the number a relative-value
+trader actually wants: it sets the holding period, and it tells you whether the strategy
+survives financing costs.
+\end{worked}
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\begin{axis}[qpaxis, xlabel={$t$ (years)}, ylabel={deviation from mean},
+             height=4.6cm, domain=0:0.5, legend pos=north east, legend cell align=left]
+\addplot[qpplot, samples=60]{exp(-12*x)};
+\addplot[qpplotb, samples=60]{exp(-4*x)};
+\addplot[dashed, qpslate, thin] coordinates {(0,0.5) (0.5,0.5)};
+\legend{$\theta=12$ (2-week half-life), $\theta=4$ (2-month half-life)}
+\end{axis}
+\end{tikzpicture}
+\caption{Speed of mean reversion. The crossing with the dashed line at $0.5$ is the
+half-life --- the practical horizon of a convergence trade.}
+\end{figure}
+
+% =====================================================================
+\section{Risk-Neutral Pricing}
+% =====================================================================
+
+Under the real-world measure $\Prob$, the stock drifts at $\mu$. Under the risk-neutral
+measure $\Qmeas$, it drifts at $r$:
+\[
+  \Prob:\; \dd S = \mu S\,\dd t + \sigma S\,\dd W_t
+  \qquad\Longrightarrow\qquad
+  \Qmeas:\; \dd S = r S\,\dd t + \sigma S\,\dd \widetilde W_t .
+\]
+Prices are then discounted expectations under $\Qmeas$:
+\[
+  V_0 = e^{-rT}\,\E^{\Qmeas}\!\left[\text{payoff}(S_T)\right].
+\]
+
+\begin{theorem}[Girsanov, informally]
+Changing measure shifts the drift of a Brownian motion but leaves its volatility
+unchanged. With market price of risk $\lambda = (\mu-r)/\sigma$, the process
+$\widetilde W_t = W_t + \lambda t$ is a standard Brownian motion under $\Qmeas$, where
+$\dd\Qmeas/\dd\Prob = \exp(-\lambda W_T - \tfrac12\lambda^2 T)$.
+\end{theorem}
+
+\begin{keypoints}[What the risk-neutral measure is not]
+$\Qmeas$-probabilities are \emph{not} forecasts. A risk-neutral default probability of
+4\% does not mean the market expects the issuer to default 4\% of the time; it means
+that after loading in the risk premium investors demand for bearing default risk, the
+prices are consistent with that number. Real-world default rates are typically a
+fraction of risk-neutral ones. Conflating the two is one of the most common and most
+penalised errors in a credit interview.
+\end{keypoints}
+
+\begin{pitfall}[Volatility is measure-invariant, drift is not]
+Girsanov changes drift only. This is the formal reason the Black--Scholes price does not
+contain $\mu$: two investors with different views on the drift agree on the option's
+value because their disagreement is precisely what the change of measure absorbs.
+If an interviewer asks ``why doesn't $\mu$ appear?'', the answer is either the hedging
+argument or Girsanov --- give both.
+\end{pitfall}
+
+\subsection{Feynman--Kac: the bridge to PDEs}
+
+Feynman--Kac says the expectation and the PDE are two descriptions of the same object.
+If
+\[
+  u(x,t) = \E\!\left[e^{-r(T-t)}\,\varphi(X_T)\,\middle|\,X_t = x\right],
+  \qquad \dd X = a\,\dd t + b\,\dd W,
+\]
+then $u$ solves
+\[
+  u_t + a\,u_x + \tfrac12 b^2 u_{xx} - r\,u = 0,
+  \qquad u(x,T) = \varphi(x).
+\]
+Setting $a = rx$ and $b = \sigma x$ recovers the Black--Scholes PDE exactly. So you can
+price by simulating the expectation (Monte Carlo) or by solving the PDE (finite
+differences), and the choice is computational, not conceptual.
+
+\begin{trading}
+The practical translation: Monte Carlo scales well in dimension and handles
+path-dependence naturally, so it is the tool for basket, Asian and structured payoffs.
+PDE methods give the whole solution surface at once, including all the Greeks and early
+exercise, so they win for American and barrier products in low dimension. Knowing which
+you would reach for --- and why --- is a common follow-up.
+\end{trading}
+
+% =====================================================================
+\section{Interview Problems}
+% =====================================================================
+
+\begin{problem}[Distribution of an It\^o integral]
+What is the law of $\int_0^T s\,\dd W_s$?
+\end{problem}
+\begin{solution}
+The integrand is deterministic, so the integral is Gaussian with mean zero. By It\^o
+isometry the variance is $\int_0^T s^2\,\dd s = T^3/3$. Hence
+$\Normal(0, T^3/3)$.
+\end{solution}
+
+\begin{problem}[Feller condition]
+In the CIR model $\dd r = \theta(\bar r - r)\dd t + \sigma\sqrt{r}\,\dd W$, why does
+$r$ stay positive, and under what condition does it avoid zero entirely?
+\end{problem}
+\begin{solution}
+The diffusion coefficient $\sigma\sqrt{r}$ vanishes as $r\to0$, so the noise switches off
+at the boundary while the drift $\theta\bar r > 0$ still pushes upward. The process
+cannot cross into negative territory. It avoids touching zero altogether when the Feller
+condition $2\theta\bar r \ge \sigma^2$ holds --- mean reversion must dominate the noise.
+\end{solution}
+
+\begin{problem}[Two ways to the same number]
+A derivative pays $S_T^2$ at time $T$ where $S$ is GBM. Price it.
+\end{problem}
+\begin{solution}
+Under $\Qmeas$, $S_T = S_0\exp((r-\tfrac12\sigma^2)T + \sigma\widetilde W_T)$, so
+$S_T^2 = S_0^2\exp((2r-\sigma^2)T + 2\sigma \widetilde W_T)$. Using
+$\E[e^{\lambda \widetilde W_T}] = e^{\lambda^2T/2}$ with $\lambda = 2\sigma$:
+\[
+  V_0 = e^{-rT}\E^{\Qmeas}[S_T^2] = S_0^2 e^{(r+\sigma^2)T}.
+\]
+Sanity check: the value increases in $\sigma$, as it must for a convex payoff. This is
+the simplest example of being long gamma being worth something.
+\end{solution}
+
+\begin{problem}[Conceptual, frequently asked on credit desks]
+A five-year CDS implies a 20\% cumulative risk-neutral default probability. A rating
+agency's historical study says the real-world figure for this rating is 6\%. Is the CDS
+mispriced?
+\end{problem}
+\begin{solution}
+Not necessarily, and saying so is the point. The wedge between 20\% and 6\% is the
+credit risk premium: compensation for default timing risk, for the systematic nature of
+defaults (they cluster in bad states, exactly when investors value money most), for
+recovery uncertainty and for illiquidity. A ratio of roughly three to one between
+risk-neutral and real-world default rates is normal for investment grade. You would only
+call it mispriced after comparing to the risk premium embedded in comparable names.
+\end{solution}
+
+\begin{keypoints}[Ten-second summary]
+An SDE is drift plus diffusion. Linear drift yields to an integrating factor;
+proportional diffusion yields to a log transform; It\^o isometry gives variances for
+free. Pricing works by changing to the measure under which discounted prices are
+martingales --- which shifts drift but never volatility --- and Feynman--Kac says that
+expectation and PDE are the same statement written twice.
+\end{keypoints}
+
+\end{document}

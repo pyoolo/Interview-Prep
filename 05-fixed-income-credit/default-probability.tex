@@ -1,0 +1,250 @@
+%% default-probability.tex
+%% Part of the Interview Prep archive. Styling lives in shared/quantprep.sty.
+\documentclass[11pt]{article}
+\usepackage{../shared/quantprep}
+
+\doctitle{Default Probability}{Structural and reduced-form models, and the two measures}
+
+\begin{document}
+\makeheader
+
+\begin{keypoints}[How to use this guide]
+There are two families of default model and you should be able to contrast them in
+thirty seconds: structural models explain \emph{why} a firm defaults, reduced-form models
+fit \emph{when}. Beyond that, the highest-value idea in this document is the distinction
+between risk-neutral and real-world default probability --- conflating them is the
+signature error of a candidate who has read about credit but not thought about it.
+\end{keypoints}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{Structural Models: Merton}
+% =====================================================================
+
+Merton's insight is that equity is a call option on the firm's assets. If assets $V_T$
+exceed debt face value $D$ at maturity, shareholders repay and keep the residual;
+otherwise they hand over the firm.
+
+\[
+  \text{Equity}_T = \max(V_T - D, 0),
+  \qquad
+  \text{Debt}_T = \min(V_T, D) = D - \max(D - V_T, 0).
+\]
+
+\begin{keypoints}[Read the second identity carefully]
+Debt equals a riskless bond \emph{minus a put} on the firm's assets. A bondholder is
+short a put. That single sentence explains almost everything about credit:
+\begin{itemize}
+  \item Credit is short volatility --- rising asset vol raises the put's value and
+        widens the spread, even with leverage unchanged.
+  \item Credit has capped upside and large downside, the payoff shape of an insurer.
+  \item Equity holders \emph{gain} from volatility, which is the classic shareholder --
+        bondholder conflict: risk-shifting after leverage rises.
+\end{itemize}
+\end{keypoints}
+
+Modelling assets as geometric Brownian motion, the risk-neutral default probability is
+\[
+  \Prob(V_T < D) = N(-d_2),
+  \qquad
+  d_2 = \frac{\ln(V_0/D) + (\mu - \tfrac12\sigma_V^2)T}{\sigma_V\sqrt{T}} .
+\]
+The quantity $d_2$ is the \textbf{distance to default}: how many asset-volatility
+standard deviations sit between the firm's current value and its debt burden.
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\begin{axis}[qpaxis, xlabel={distance to default (std devs)},
+             ylabel={default probability}, height=4.4cm, domain=0.5:5,
+             samples=80, legend pos=north east, legend cell align=left]
+\addplot[qpplot]{normcdf(-x)};
+\addplot[dashed, qpred, thin] coordinates {(2,0) (2,0.02275)};
+\node[font=\footnotesize, qpred, anchor=west] at (axis cs:2.05,0.05) {DD $=2 \Rightarrow 2.3\%$};
+\legend{$N(-DD)$}
+\end{axis}
+\end{tikzpicture}
+\caption{Default probability against distance to default. The relationship is steeply
+non-linear: moving from three to two standard deviations multiplies the probability
+roughly seventeen-fold.}
+\end{figure}
+
+\begin{pitfall}[Where Merton fails]
+Merton predicts near-zero short-term spreads for a solvent firm, because a diffusion
+cannot travel far in a short time. Reality shows meaningful spreads even at very short
+maturities. The reasons: firms default from fraud, liquidity shortfalls and sudden
+events, not only from slow asset erosion; asset value and asset volatility are
+unobservable and must be inferred; and default can occur before maturity, not only at it.
+First-passage models (Black--Cox) and jump extensions patch some of this. Knowing the
+model's failure mode is more valuable than knowing its formula.
+\end{pitfall}
+
+\begin{trading}
+The commercial descendants of Merton --- Moody's KMV and similar --- back out asset value
+and volatility from observable equity price and equity volatility, then map distance to
+default onto an empirical default frequency rather than trusting the normal distribution.
+That last step matters: the Gaussian tail is far too thin for real credit, so the
+mapping is calibrated to history instead.
+\end{trading}
+
+% =====================================================================
+\section{Reduced-Form Models}
+% =====================================================================
+
+Reduced-form (intensity) models abandon the question of why a firm defaults and model the
+default time as the first jump of a Poisson process with intensity $\lambda$.
+
+\begin{keypoints}[The core relations]
+With a constant hazard rate $\lambda$:
+\[
+  Q(t) = \Prob(\tau > t) = e^{-\lambda t},
+  \qquad
+  \Prob(\text{default in } [t, t+\dd t] \mid \text{survived}) = \lambda\,\dd t .
+\]
+Cumulative default probability to $T$ is $1 - e^{-\lambda T}$, and for small $\lambda T$
+this is approximately $\lambda T$. Combined with the credit triangle
+$\lambda \approx s/(1-R)$, this is the whole toolkit for converting quoted spreads into
+probabilities.
+\end{keypoints}
+
+\begin{worked}[Bootstrapping a hazard curve]
+Suppose CDS quotes are 120 bp at 3 years and 180 bp at 5 years, recovery 40\%.
+The flat hazard implied by the 3-year point is $\lambda_{0-3} = 0.012/0.6 = 2.0\%$.
+For the 5-year, the \emph{average} hazard over five years is $0.018/0.6 = 3.0\%$, so
+\[
+  5 \times 3.0\% = 3 \times 2.0\% + 2 \times \lambda_{3-5}
+  \;\Longrightarrow\;
+  \lambda_{3-5} = \frac{15 - 6}{2} = 4.5\% .
+\]
+The forward hazard rate between years three and five is more than double the near-term
+rate --- an upward-sloping credit curve, which is the normal shape for a healthy issuer.
+\end{worked}
+
+\begin{keypoints}[Structural versus reduced-form, side by side]
+\begin{itemize}
+  \item \textbf{Structural}: economically interpretable, links equity and credit, useful
+        for capital structure arbitrage and for firms with no traded debt. Poor fit to
+        observed short-dated spreads.
+  \item \textbf{Reduced-form}: fits market prices by construction, easy to calibrate and
+        to extend to correlated defaults. No economic story --- default arrives as a
+        surprise by assumption.
+\end{itemize}
+Desks use reduced-form for pricing and marking, structural for relative-value and
+fundamental analysis. Saying which tool for which job is the answer to ``which model do
+you prefer?''
+\end{keypoints}
+
+% =====================================================================
+\section{Risk-Neutral Versus Real-World}
+% =====================================================================
+
+This is the most important idea in the document.
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}l X X@{}}
+\toprule
+& \textbf{Risk-neutral} $\Qmeas$ & \textbf{Real-world} $\Prob$ \\
+\midrule
+Source & Market prices: CDS, bonds & Historical data, rating agencies, internal models \\[3pt]
+Use & Pricing, hedging, marking to market & Risk management, capital, expected loss \\[3pt]
+Magnitude & Larger, often 2--4$\times$ & Smaller \\[3pt]
+Contains & Expected loss \emph{plus} risk premium & Expected loss only \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{pitfall}[The question that catches people]
+``The CDS implies a 15\% five-year default probability but the rating agency says 4\% for
+this rating. Is the market wrong?'' No. The wedge is the credit risk premium ---
+compensation for the fact that defaults cluster in bad states, for recovery uncertainty,
+and for illiquidity. A ratio of three to one is unremarkable for investment grade.
+Answering ``yes, sell protection'' without naming the premium is a fail; the entire
+spread-versus-loss literature exists because that trade is not free.
+\end{pitfall}
+
+% =====================================================================
+\section{Correlation and Portfolio Loss}
+% =====================================================================
+
+Pricing a portfolio of credits requires a view on how defaults co-move. The
+single-factor Gaussian copula, the market standard, writes each name's latent variable as
+\[
+  X_i = \sqrt{\rho}\,M + \sqrt{1-\rho}\,\varepsilon_i,
+\]
+with $M$ a common factor and $\varepsilon_i$ idiosyncratic. Name $i$ defaults when
+$X_i$ falls below $N^{-1}(p_i)$.
+
+\begin{keypoints}[What correlation does to a tranche]
+Raising $\rho$ fattens \emph{both} tails of the portfolio loss distribution: many
+simultaneous defaults becomes more likely, and so does zero defaults. Consequently
+\begin{itemize}
+  \item the \textbf{equity tranche} (first losses) \emph{gains} from higher correlation
+        --- more probability mass at zero losses;
+  \item the \textbf{senior tranche} \emph{loses} --- more mass in the catastrophic tail.
+\end{itemize}
+Equity tranche holders are long correlation, senior tranche holders are short it. This is
+a standard structured credit interview question and the answer surprises people, because
+the intuition ``correlation is bad'' is only half right.
+\end{keypoints}
+
+\begin{trading}
+The 2008 lesson is worth stating plainly: correlation was calibrated on benign data,
+senior tranches were rated on the assumption that simultaneous nationwide defaults were
+near-impossible, and the model had no mechanism for correlation itself rising in stress.
+The failure was not the mathematics but the assumption that a parameter estimated in calm
+markets would hold in a crisis.
+\end{trading}
+
+% =====================================================================
+\section{Interview Problems}
+% =====================================================================
+
+\begin{problem}[Merton mechanics]
+A firm has assets of 120, debt face value 100 maturing in one year, and asset volatility
+of 25\%. Roughly what is the risk-neutral default probability, at zero drift?
+\end{problem}
+\begin{solution}
+$d_2 = \frac{\ln(1.2) - \tfrac12(0.25)^2}{0.25} = \frac{0.1823 - 0.03125}{0.25} \approx 0.604$.
+So $\Prob(\text{default}) = N(-0.604) \approx 27\%$. Worth flagging: that is high because
+leverage is high and the horizon short. Also worth flagging that $V$ and $\sigma_V$ are
+not observable in practice --- they are inferred from equity, and the inference is the
+hard part of applying Merton to a real firm.
+\end{solution}
+
+\begin{problem}[Recovery sensitivity]
+Why does a distressed bond's price become insensitive to the default probability?
+\end{problem}
+\begin{solution}
+Because once default is near-certain, the bond is simply a claim on recovery. Price
+converges to expected recovery discounted, so bonds of all maturities from the same
+issuer trade at similar prices --- the curve flattens and then collapses. At that point
+the market stops trading spread and starts trading recovery, and analysts switch from
+credit models to liquidation analysis of the balance sheet.
+\end{solution}
+
+\begin{problem}[Capital structure arbitrage]
+An issuer's CDS widens sharply while its equity is unchanged. What does Merton say, and
+what would you check?
+\end{problem}
+\begin{solution}
+Merton links the two through common asset value and volatility: a genuine deterioration
+should hit both, so the divergence suggests either the credit market knows something the
+equity market does not, or a technical is driving the CDS --- a large protection buyer,
+index rebalancing, or a dealer unwinding. The trade would be long equity, long
+protection, but it requires the ratio to be right and it is notoriously
+capital-intensive with unreliable convergence. The correct answer names the technicals
+before proposing the trade.
+\end{solution}
+
+\begin{keypoints}[Ten-second summary]
+Equity is a call on assets, debt is riskless debt minus a put --- so credit is short
+volatility. Structural models explain default, reduced-form models fit it, and desks use
+both for different jobs. $\lambda \approx s/(1-R)$ converts spread to hazard rate.
+Risk-neutral default probabilities exceed real-world ones by a factor of two to four, and
+the gap is risk premium, not mispricing. Equity tranches are long correlation, senior
+tranches short.
+\end{keypoints}
+
+\end{document}

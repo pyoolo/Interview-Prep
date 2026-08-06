@@ -1,0 +1,202 @@
+%% kelly-sizing.tex
+%% Part of the Interview Prep archive. Styling lives in shared/quantprep.sty.
+\documentclass[11pt]{article}
+\usepackage{../shared/quantprep}
+
+\doctitle{Kelly and Position Sizing}{How much to bet when you have an edge}
+
+\begin{document}
+\makeheader
+
+\begin{keypoints}[How to use this guide]
+Finding the edge is half the job; sizing it is the other half, and it is the half that
+decides whether you survive. Kelly is the standard framework, it appears constantly in
+prop trading interviews, and the interesting questions are about why practitioners
+deliberately bet less than it prescribes.
+\end{keypoints}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{The Criterion}
+% =====================================================================
+
+Kelly maximises the expected \emph{logarithm} of wealth, which is equivalent to
+maximising the long-run geometric growth rate.
+
+\begin{keypoints}[The three forms to know]
+\begin{itemize}
+  \item \textbf{Even-money bet}, win probability $p$: \quad $f^\star = 2p - 1$.
+  \item \textbf{General discrete bet}, win $b$ per unit staked with probability $p$,
+        lose the stake otherwise:
+        \[ f^\star = \frac{pb - q}{b}, \qquad q = 1-p. \]
+        Read as ``edge divided by odds''.
+  \item \textbf{Continuous / Gaussian returns}, excess return $\mu$, variance $\sigma^2$:
+        \[ f^\star = \frac{\mu}{\sigma^2}, \qquad
+           g^\star = \frac{\mu^2}{2\sigma^2} = \frac{\text{Sharpe}^2}{2}. \]
+\end{itemize}
+\end{keypoints}
+
+The last line is the one worth remembering: the optimal growth rate is half the squared
+Sharpe ratio. A strategy with Sharpe 1 grows at 50\% per year at full Kelly --- with a
+volatility that almost nobody can tolerate.
+
+\begin{worked}[Derivation of the discrete case]
+After one bet, wealth is multiplied by $(1+fb)$ with probability $p$ or $(1-f)$ with
+probability $q$. Maximise
+\[
+  g(f) = p\ln(1+fb) + q\ln(1-f).
+\]
+Setting $g'(f) = \frac{pb}{1+fb} - \frac{q}{1-f} = 0$ and solving gives
+$f^\star = (pb-q)/b$. The function is strictly concave, so this is the unique maximum.
+Note $g(f) \to -\infty$ as $f\to1$: betting everything guarantees eventual ruin, which
+the logarithm encodes automatically.
+\end{worked}
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\begin{axis}[qpaxis, xlabel={fraction of bankroll $f$}, ylabel={growth rate $g(f)$},
+             height=4.8cm, domain=0.001:0.5, samples=120,
+             legend pos=south west, legend cell align=left, ymin=-0.05, ymax=0.045]
+\addplot[qpplot]{0.6*ln(1+x) + 0.4*ln(1-x)};
+\addplot[dashed, qpslate, thin] coordinates {(0,0) (0.5,0)};
+\addplot[dashed, qpred, thin] coordinates {(0.2,-0.05) (0.2,0.0201)};
+\addplot[dashed, qpgreen, thin] coordinates {(0.1,-0.05) (0.1,0.0151)};
+\node[font=\footnotesize, qpred, anchor=west] at (axis cs:0.205,-0.03) {full Kelly $f^\star=0.20$};
+\node[font=\footnotesize, qpgreen!60!black, anchor=east] at (axis cs:0.095,-0.038) {half Kelly};
+\legend{$g(f)$ for $p=0.6$, even money}
+\end{axis}
+\end{tikzpicture}
+\caption{Growth rate against bet size for a 60/40 even-money bet. The curve is flat near
+the optimum and falls steeply beyond it --- the asymmetry that motivates fractional Kelly.
+Growth turns negative at $2f^\star = 0.40$.}
+\end{figure}
+
+\begin{keypoints}[The shape is the lesson]
+Half Kelly captures three-quarters of the growth rate with half the volatility. Double
+Kelly gives \emph{zero} growth. Overbetting is punished savagely while underbetting costs
+little, so every practical rule errs low. If you remember one thing about Kelly, remember
+the asymmetry of this curve rather than the formula.
+\end{keypoints}
+
+% =====================================================================
+\section{Why Nobody Bets Full Kelly}
+% =====================================================================
+
+\begin{enumerate}
+  \item \textbf{Parameter uncertainty.} $f^\star = \mu/\sigma^2$ requires knowing $\mu$,
+        which is the hardest quantity in finance to estimate. If your true edge is half
+        what you think, full Kelly on the estimate is double Kelly on reality --- zero
+        growth. Estimation error alone justifies a large haircut.
+  \item \textbf{Drawdowns.} At full Kelly the probability of at some point halving your
+        bankroll is 50\%. Few traders, and no risk committees, tolerate that.
+  \item \textbf{Non-Gaussian returns.} Kelly assumes you know the distribution. Fat
+        tails, jumps and regime changes mean the realised left tail is worse than modelled.
+  \item \textbf{Constraints Kelly ignores.} Margin, borrowing limits, liquidity, and the
+        fact that you cannot rebalance continuously.
+  \item \textbf{Finite horizon.} Kelly is optimal asymptotically. Over a career of
+        limited length, and with a job that can end after a bad quarter, the log utility
+        objective may simply not be yours.
+\end{enumerate}
+
+\begin{trading}
+Desk practice is typically one-quarter to one-half Kelly, and risk limits are usually
+expressed in volatility or VaR terms rather than as a Kelly fraction. The framework's
+real value in an interview is as a reasoning tool: it tells you that optimal size scales
+\emph{linearly} in edge and \emph{inversely} in variance, so doubling your conviction
+doubles your size while doubling volatility quarters it.
+\end{trading}
+
+% =====================================================================
+\section{Multiple Bets and Correlation}
+% =====================================================================
+
+With several simultaneous opportunities and a covariance matrix $\Sigma$, the vector of
+optimal fractions is
+\[
+  \bm{f}^\star = \Sigma^{-1}\bm{\mu}.
+\]
+This is the same expression as the tangency portfolio in mean--variance optimisation,
+which is not a coincidence: both maximise a quadratic approximation to log utility.
+
+\begin{pitfall}[Correlation is the thing that kills you]
+Ten independent bets each sized at Kelly are fine. Ten bets that all load on the same
+factor are effectively one bet at ten times Kelly. Every crowded-trade unwind in market
+history is this error. When an interviewer asks how you would size a book, the expected
+answer mentions correlation before it mentions the formula.
+\end{pitfall}
+
+\begin{worked}[Diversification arithmetic]
+Two strategies, each Sharpe 0.8. If independent, the combined Sharpe is
+$0.8\sqrt{2} \approx 1.13$ and total optimal risk rises. If correlated at $\rho=0.9$,
+the combined Sharpe is
+$0.8\sqrt{2/(1+0.9)} \approx 0.82$ --- essentially no improvement over one strategy,
+while your gross exposure has doubled. The second book adds leverage without adding edge.
+\end{worked}
+
+% =====================================================================
+\section{Interview Problems}
+% =====================================================================
+
+\begin{problem}[The classic]
+A coin lands heads with probability 60\%. You start with \$100 and may bet any fraction
+on each of 100 flips at even money. What fraction should you bet, and what is the
+expected outcome?
+\end{problem}
+\begin{solution}
+$f^\star = 2(0.6)-1 = 0.20$. The growth rate per flip is
+$0.6\ln1.2 + 0.4\ln0.8 \approx 0.0201$, so expected log wealth after 100 flips is
+$\ln 100 + 2.01$, i.e.\ a median terminal wealth of about
+$100 \times e^{2.01} \approx \$745$. Worth adding: betting 100\% each time maximises
+\emph{expected} wealth but ruins you with probability $1 - 0.6^{100} \approx 1$. That
+gap between maximising the mean and maximising the median is the entire point of Kelly.
+\end{solution}
+
+\begin{problem}[Kelly with a spread]
+You can buy a contract at 55 that settles at 100 or 0, and you believe the true
+probability is 65\%. Size it.
+\end{problem}
+\begin{solution}
+Staking 55 to win 45 gives odds $b = 45/55 = 0.818$. Then
+$f^\star = (pb-q)/b = (0.65\times0.818 - 0.35)/0.818 \approx 0.222$, so about 22\% of
+bankroll on the stake. In practice you would apply a fraction of this and stress the
+result: if your true probability is 60\% rather than 65\%, the Kelly fraction drops to
+about 11\%, so full Kelly on the optimistic estimate is double Kelly on the pessimistic
+one. That sensitivity is the argument for half Kelly, made concrete.
+\end{solution}
+
+\begin{problem}[Sharpe to growth]
+A strategy has Sharpe 2.0. What is its full-Kelly growth rate, and what leverage does it
+imply if the unlevered volatility is 8\%?
+\end{problem}
+\begin{solution}
+$g^\star = \text{Sharpe}^2/2 = 2$, i.e.\ 200\% per year in log terms --- immediately
+implausible, which is the useful signal. The implied leverage is
+$f^\star = \mu/\sigma^2 = (2 \times 0.08)/0.08^2 = 25\times$. No risk manager permits
+that, and no Sharpe-2 estimate survives out of sample. The correct answer flags both the
+arithmetic and its absurdity.
+\end{solution}
+
+\begin{problem}[Conceptual]
+Why maximise expected log wealth rather than expected wealth?
+\end{problem}
+\begin{solution}
+Because wealth compounds multiplicatively, so the relevant average is geometric, not
+arithmetic. Maximising expected wealth leads to all-in bets that maximise the mean while
+driving the median to zero --- the mean is carried by a vanishingly unlikely path. Log
+utility weights outcomes by proportional change, penalises ruin infinitely
+($\ln 0 = -\infty$), and yields the strategy that beats any other in the long run with
+probability one. It is not an assumption about your risk preferences so much as a
+consequence of compounding.
+\end{solution}
+
+\begin{keypoints}[Ten-second summary]
+$f^\star = $ edge / odds, or $\mu/\sigma^2$ for continuous returns, with growth rate
+Sharpe$^2/2$. The growth curve is flat below the optimum and steep above it, so
+underbetting is cheap and overbetting is ruinous --- hence fractional Kelly everywhere in
+practice. With multiple bets, $\bm{f}^\star = \Sigma^{-1}\bm{\mu}$, and correlation is
+what turns a diversified book back into a single concentrated bet.
+\end{keypoints}
+
+\end{document}
